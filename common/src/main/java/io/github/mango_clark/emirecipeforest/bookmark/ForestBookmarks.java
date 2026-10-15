@@ -34,6 +34,7 @@ import dev.emi.emi.bom.MaterialTree;
 import dev.emi.emi.screen.EmiScreenManager;
 import io.github.mango_clark.emirecipeforest.Constants;
 import io.github.mango_clark.emirecipeforest.forest.ForestManager;
+import io.github.mango_clark.emirecipeforest.screen.RecipeForestTextures;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
@@ -826,7 +827,9 @@ public final class ForestBookmarks {
 
         @Override
         public void render(GuiGraphics draw, int x, int y, float delta, int flags) {
-            ICON.render(draw, x, y, delta, flags);
+            if ((flags & RENDER_ICON) != 0) {
+                RecipeForestTextures.SAVED_SEARCH_ICON.render(draw, x, y, delta);
+            }
         }
 
         @Override
@@ -968,7 +971,9 @@ public final class ForestBookmarks {
 
         @Override
         public void render(GuiGraphics draw, int x, int y, float delta, int flags) {
-            ICON.render(draw, x, y, delta, flags);
+            if ((flags & RENDER_ICON) != 0) {
+                RecipeForestTextures.SAVED_FOREST_ICON.render(draw, x, y, delta);
+            }
         }
 
         @Override

@@ -1,6 +1,7 @@
 package io.github.mango_clark.emirecipeforest.screen;
 
 import dev.emi.emi.EmiPort;
+import dev.emi.emi.api.render.EmiTexture;
 import io.github.mango_clark.emirecipeforest.Constants;
 import net.minecraft.resources.ResourceLocation;
 
@@ -20,6 +21,10 @@ public final class RecipeForestTextures {
     public static final int STACK_16_ICON_U = 16;
     public static final int STACK_ICON_U = 32;
     public static final int ITEM_ICON_U = 48;
+
+    /** Temporary green and lime markers reserved for saved bookmark cards. */
+    public static final EmiTexture SAVED_SEARCH_ICON = new EmiTexture(WIDGETS, 64, 0, ICON_SIZE, ICON_SIZE);
+    public static final EmiTexture SAVED_FOREST_ICON = new EmiTexture(WIDGETS, 80, 0, ICON_SIZE, ICON_SIZE);
 
     private RecipeForestTextures() {
     }
