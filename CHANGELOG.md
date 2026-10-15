@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Saved bookmark and current forest root panels remain available after EMI reloads while a container screen is open.
 - Matching output and consumption probabilities cancel exactly, preserving partial crafting progress and valid batch counts at the long limit.
 - Forest node labels and quantity icons use the same exact probability calculations as material costs, avoiding display failures for valid large batches.
 - Forest batch changes and bookmark restoration reject quantities outside the calculation range while preserving the previous forest. Material costs, chance quantities, and recipe rounding retain precision for large counts.

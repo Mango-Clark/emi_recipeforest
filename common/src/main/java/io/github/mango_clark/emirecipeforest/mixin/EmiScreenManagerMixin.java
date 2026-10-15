@@ -95,7 +95,9 @@ public abstract class EmiScreenManagerMixin {
         SidebarPanel host = null;
         for (int i = 0; i < 4; i++) {
             SidebarPanel candidate = panels.get(i);
-            if (candidate.isVisible() && candidate.getType() != SidebarType.CHESS
+            // EMI recalculates before its reload worker becomes loaded; visibility is transient.
+            if (candidate.space != null && candidate.space.pageSize > 0
+                    && candidate.getType() != SidebarType.CHESS
                     && candidate.supportsType(SidebarType.FAVORITES)) {
                 host = candidate;
                 break;
