@@ -15,6 +15,7 @@
     "RecipeButtonWidgetMixin",
     "RecipeTreeButtonWidgetMixin",
     "EmiReloadManagerMixin",
+    "EmiReloadWorkerMixin",
     "EmiFavoritesMixin",
     "SidebarButtonWidgetMixin",
     "EmiSearchWidgetMixin",

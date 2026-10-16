@@ -17,6 +17,7 @@ import dev.emi.emi.bom.TreeCost;
 import io.github.mango_clark.emirecipeforest.platform.Services;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
@@ -122,6 +123,10 @@ public final class EmiCompatibility {
                 requireMethod(targetClass, "clear", "()V", true, missing);
                 requireMethod(targetClass, "reload", "()V", true, missing);
                 requireMethod(targetClass, "isLoaded", "()Z", true, missing);
+            }
+            case "dev.emi.emi.runtime.EmiReloadManager$ReloadWorker" -> {
+                requireMethod(targetClass, "run", "()V", false, missing);
+                requireReloadWorkerCompletion(targetClass, missing);
             }
             case "dev.emi.emi.runtime.EmiFavorites" -> {
                 requireMethod(targetClass, "updateSynthetic",
@@ -457,6 +462,36 @@ public final class EmiCompatibility {
                 + " field accesses");
     }
 
+    private static void requireReloadWorkerCompletion(ClassNode owner, List<String> missing) {
+        if (owner != null) {
+            for (MethodNode method : owner.methods) {
+                if (!method.name.equals("run") || !method.desc.equals("()V")) {
+                    continue;
+                }
+                List<AbstractInsnNode> instructions = new ArrayList<>();
+                for (var instruction : method.instructions) {
+                    if (instruction.getOpcode() >= 0) {
+                        instructions.add(instruction);
+                    }
+                }
+                long returns = instructions.stream().filter(instruction -> instruction.getOpcode() == Opcodes.RETURN)
+                        .count();
+                int size = instructions.size();
+                if (returns == 1 && size >= 3 && instructions.get(size - 1).getOpcode() == Opcodes.RETURN
+                        && instructions.get(size - 2) instanceof FieldInsnNode field
+                        && field.getOpcode() == Opcodes.PUTSTATIC
+                        && field.owner.equals("dev/emi/emi/runtime/EmiReloadManager")
+                        && field.name.equals("thread") && field.desc.equals("Ljava/lang/Thread;")
+                        && instructions.get(size - 3).getOpcode() == Opcodes.ACONST_NULL) {
+                    return;
+                }
+                break;
+            }
+        }
+        missing.add((owner == null ? "<missing-class>" : owner.name)
+                + ".run()V single return immediately after clearing EmiReloadManager.thread");
+    }
+
     private static void requireField(ClassNode owner, String name, String descriptor, boolean requireStatic,
             List<String> missing) {
         if (hasPublicField(owner, name, descriptor, requireStatic)) {
@@ -553,6 +588,7 @@ public final class EmiCompatibility {
             ClassNode materialTree = readClass("dev/emi/emi/bom/MaterialTree", missing);
             ClassNode recipeScreen = readClass("dev/emi/emi/screen/RecipeScreen", missing);
             ClassNode reloadManager = readClass("dev/emi/emi/runtime/EmiReloadManager", missing);
+            ClassNode reloadWorker = readClass("dev/emi/emi/runtime/EmiReloadManager$ReloadWorker", missing);
             ClassNode configScreen = readClass("dev/emi/emi/screen/ConfigScreen", missing);
             ClassNode configEnumScreen = readClass("dev/emi/emi/screen/ConfigEnumScreen", missing);
             ClassNode configEnumEntry = readClass("dev/emi/emi/screen/ConfigEnumScreen$Entry", missing);
@@ -641,6 +677,9 @@ public final class EmiCompatibility {
             requireField(materialNode, "children", "Ljava/util/List;", false, missing);
             requireField(materialNode, "state", "Ldev/emi/emi/bom/FoldState;", false, missing);
             requireMethod(reloadManager, "isLoaded", "()Z", true, missing);
+            requireMethod(reloadWorker, "run", "()V", false, missing);
+            requireReloadWorkerCompletion(reloadWorker, missing);
+            requireMethod(screenManager, "forceRecalculate", "()V", true, missing);
             requireMethod(recipeScreen, "<init>",
                     "(Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;Ljava/util/Map;)V",
                     false, missing);

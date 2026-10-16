@@ -76,6 +76,9 @@ def emiCompatibilityContracts = [
                 [token: ' reload(', descriptor: '()V', access: 'public static'],
                 [token: ' isLoaded(', descriptor: '()Z', access: 'public static']
         ],
+        'dev.emi.emi.runtime.EmiReloadManager$ReloadWorker': [
+                [token: ' run(', descriptor: '()V', access: 'public']
+        ],
         'dev.emi.emi.runtime.EmiFavorites': [
                 [token: ' updateSynthetic(', descriptor: '(Ldev/emi/emi/api/recipe/EmiPlayerInventory;)V', access: 'public static']
         ],
@@ -202,6 +205,7 @@ def emiCompatibilityContracts = [
                 [token: ' panels;', descriptor: 'Ljava/util/List;', access: 'private static'],
                 [token: ' lastExclusion;', descriptor: 'Ljava/util/List;', access: 'private static'],
                 [token: ' recalculate(', descriptor: '()V', access: 'public static'],
+                [token: ' forceRecalculate(', descriptor: '()V', access: 'public static'],
                 [token: ' updateSidebarButtons(', descriptor: '()V', access: 'private static'],
                 [token: ' renderDraggedStack(', descriptor: '(Ldev/emi/emi/runtime/EmiDrawContext;IIFLdev/emi/emi/screen/EmiScreenBase;)V', access: 'private static'],
                 [token: ' keyPressed(', descriptor: '(III)Z', access: 'public static'],
@@ -364,6 +368,38 @@ tasks.register('verifyEmiCompatibilityMatrix') {
                                 + " ${member.token.trim()} descriptor ${member.descriptor}")
                     }
                 }
+            }
+            def reloadWorkerBytecode = new ByteArrayOutputStream()
+            def reloadWorkerResult = project.exec {
+                commandLine javap.absolutePath, '-classpath', jar.absolutePath, '-p', '-c', '-s',
+                        'dev.emi.emi.runtime.EmiReloadManager$ReloadWorker'
+                standardOutput = reloadWorkerBytecode
+                errorOutput = reloadWorkerBytecode
+                ignoreExitValue = true
+            }
+            if (reloadWorkerResult.exitValue != 0) {
+                throw new GradleException("EMI ${version}: unable to inspect ReloadWorker bytecode: "
+                        + reloadWorkerBytecode.toString('UTF-8'))
+            }
+            def reloadWorkerLines = reloadWorkerBytecode.toString('UTF-8').readLines()
+            def runStart = reloadWorkerLines.findIndexOf { it.trim() == 'public void run();' }
+            def runEnd = runStart < 0 ? -1 : ((runStart + 1)..<reloadWorkerLines.size()).find {
+                def line = reloadWorkerLines[it]
+                line.startsWith('  ') && !line.startsWith('    ') && line.trim().endsWith(';')
+            }
+            if (runEnd == null || runEnd < 0) {
+                runEnd = reloadWorkerLines.size()
+            }
+            def runInstructions = runStart < 0 ? [] : reloadWorkerLines.subList(runStart, runEnd)
+                    .collect { it.trim() }.findAll { it ==~ /\d+:\s+[a-z].*/ }
+            def runReturns = runInstructions.count { it ==~ /\d+: return/ }
+            if (runReturns != 1 || runInstructions.size() < 3
+                    || !runInstructions[-1].endsWith(': return')
+                    || !runInstructions[-2].contains('putstatic')
+                    || !runInstructions[-2].contains('// Field dev/emi/emi/runtime/EmiReloadManager.thread:Ljava/lang/Thread;')
+                    || !runInstructions[-3].endsWith(': aconst_null')) {
+                throw new GradleException("EMI ${version}: ReloadWorker.run()V must return once immediately "
+                        + "after clearing EmiReloadManager.thread")
             }
             def screenManagerBytecode = new ByteArrayOutputStream()
             def screenManagerResult = project.exec {
