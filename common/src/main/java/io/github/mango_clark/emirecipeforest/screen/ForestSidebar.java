@@ -1,9 +1,11 @@
 package io.github.mango_clark.emirecipeforest.screen;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import dev.emi.emi.api.stack.EmiIngredient;
@@ -82,7 +84,9 @@ public final class ForestSidebar extends SidebarPanel {
             return ForestBookmarks.cards();
         }
         List<MaterialTree> trees = ForestManager.getTrees();
-        rootCards.keySet().removeIf(tree -> !trees.contains(tree));
+        Set<MaterialTree> liveTrees = Collections.newSetFromMap(new IdentityHashMap<>(trees.size()));
+        liveTrees.addAll(trees);
+        rootCards.keySet().removeIf(tree -> !liveTrees.contains(tree));
         List<RootCard> cards = new ArrayList<>(trees.size());
         for (MaterialTree tree : trees) {
             cards.add(rootCards.computeIfAbsent(tree, RootCard::new));

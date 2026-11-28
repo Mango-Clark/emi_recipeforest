@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reloading recipes preserves saved searches and settings changed while EMI is reloading.
 - NeoForge metadata points to the bundled RecipeForest icon.
 - The Gradle wrapper can be run directly on Linux.
+- Refreshing the Roots sidebar scales linearly with the number of forest roots.
 
 ### Changed
 
