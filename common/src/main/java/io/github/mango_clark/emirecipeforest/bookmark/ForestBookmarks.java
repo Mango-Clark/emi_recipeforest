@@ -7,9 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 
@@ -19,21 +17,15 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
-import dev.emi.emi.EmiPort;
-import dev.emi.emi.api.EmiApi;
-import dev.emi.emi.api.recipe.EmiRecipe;
-import dev.emi.emi.api.recipe.EmiResolutionRecipe;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.config.SidebarType;
 import dev.emi.emi.screen.tooltip.EmiTooltip;
 import dev.emi.emi.api.stack.EmiStack;
-import dev.emi.emi.api.stack.serializer.EmiIngredientSerializer;
-import dev.emi.emi.bom.FoldState;
-import dev.emi.emi.bom.MaterialNode;
 import dev.emi.emi.bom.MaterialTree;
 import dev.emi.emi.screen.EmiScreenManager;
 import io.github.mango_clark.emirecipeforest.Constants;
 import io.github.mango_clark.emirecipeforest.forest.ForestManager;
+import io.github.mango_clark.emirecipeforest.forest.RootSnapshot;
 import io.github.mango_clark.emirecipeforest.input.ForestBind;
 import io.github.mango_clark.emirecipeforest.screen.RecipeForestTextures;
 import net.minecraft.client.Minecraft;
@@ -784,14 +776,6 @@ public final class ForestBookmarks {
         return Math.max(minimum, Math.min(maximum, value));
     }
 
-    private static long longValue(JsonObject object, String key, long fallback) {
-        try {
-            return object.has(key) ? object.get(key).getAsLong() : fallback;
-        } catch (RuntimeException exception) {
-            return fallback;
-        }
-    }
-
     /** EMI ingredient card that restores a saved search query. */
     public static final class SearchBookmark implements EmiIngredient {
         private static final EmiStack ICON = EmiStack.of(Items.COMPASS);
@@ -892,21 +876,17 @@ public final class ForestBookmarks {
                 for (int i = 0; i < roots.size(); i++) {
                     RootSnapshot snapshot = roots.get(i);
                     try {
-                        EmiRecipe recipe = EmiApi.getRecipeManager().getRecipe(EmiPort.id(snapshot.recipeId));
-                        if (recipe == null || !recipe.supportsRecipeTree()) {
+                        MaterialTree tree = snapshot.restore();
+                        if (tree == null) {
                             continue;
                         }
-                        MaterialTree tree = new MaterialTree(recipe);
-                        tree.batches = Math.max(1, snapshot.batches);
-                        snapshot.restoreResolutions(tree);
-                        snapshot.restoreFolds(tree.goal);
                         if (i == selectedIndex) {
                             preparedSelection = prepared.size();
                         }
                         prepared.add(tree);
                     } catch (RuntimeException exception) {
                         Constants.LOG.warn("Skipping invalid root '{}' in RecipeForest bookmark '{}'",
-                            snapshot.recipeId, name, exception);
+                            snapshot.recipeId(), name, exception);
                     }
                 }
             } catch (RuntimeException exception) {
@@ -1022,198 +1002,4 @@ public final class ForestBookmarks {
             return tooltip;
         }
     }
-
-    private static final class RootSnapshot {
-        private final String recipeId;
-        private final long batches;
-        private final List<ResolutionSnapshot> resolutions;
-        private final Map<String, FoldState> folds;
-
-        private RootSnapshot(String recipeId, long batches, List<ResolutionSnapshot> resolutions,
-                Map<String, FoldState> folds) {
-            this.recipeId = recipeId;
-            this.batches = batches;
-            this.resolutions = List.copyOf(resolutions);
-            this.folds = Map.copyOf(folds);
-        }
-
-        private static RootSnapshot capture(MaterialTree tree) {
-            if (tree == null || tree.goal == null || tree.goal.recipe == null || tree.goal.recipe.getId() == null) {
-                return null;
-            }
-            List<ResolutionSnapshot> resolutions = new ArrayList<>();
-            for (Map.Entry<EmiIngredient, EmiRecipe> entry : tree.resolutions.entrySet()) {
-                ResolutionSnapshot snapshot = ResolutionSnapshot.capture(entry.getKey(), entry.getValue());
-                if (snapshot != null) {
-                    resolutions.add(snapshot);
-                }
-            }
-            Map<String, FoldState> folds = new LinkedHashMap<>();
-            captureFolds(tree.goal, "", folds);
-            return new RootSnapshot(tree.goal.recipe.getId().toString(), tree.batches, resolutions, folds);
-        }
-
-        private static RootSnapshot fromJson(JsonObject object) {
-            if (!object.has("recipe")) {
-                return null;
-            }
-            List<ResolutionSnapshot> resolutions = new ArrayList<>();
-            for (JsonElement element : array(object, "resolutions")) {
-                if (element.isJsonObject()) {
-                    ResolutionSnapshot snapshot = ResolutionSnapshot.fromJson(element.getAsJsonObject());
-                    if (snapshot != null) {
-                        resolutions.add(snapshot);
-                    }
-                }
-            }
-            Map<String, FoldState> folds = new LinkedHashMap<>();
-            JsonObject foldObject = object.has("folds") && object.get("folds").isJsonObject()
-                ? object.getAsJsonObject("folds") : new JsonObject();
-            for (String path : foldObject.keySet()) {
-                try {
-                    folds.put(path, FoldState.valueOf(foldObject.get(path).getAsString()));
-                } catch (IllegalArgumentException ignored) {
-                    // Unknown future fold state: retain the default.
-                }
-            }
-            return new RootSnapshot(object.get("recipe").getAsString(),
-                Math.max(1, longValue(object, "batches", 1)), resolutions, folds);
-        }
-
-        private JsonObject toJson() {
-            JsonObject object = new JsonObject();
-            object.addProperty("recipe", recipeId);
-            object.addProperty("batches", batches);
-            JsonArray resolutionJson = new JsonArray();
-            for (ResolutionSnapshot resolution : resolutions) {
-                resolutionJson.add(resolution.toJson());
-            }
-            object.add("resolutions", resolutionJson);
-            JsonObject foldJson = new JsonObject();
-            folds.forEach((path, state) -> foldJson.addProperty(path, state.name()));
-            object.add("folds", foldJson);
-            return object;
-        }
-
-        private void restoreResolutions(MaterialTree tree) {
-            for (ResolutionSnapshot snapshot : resolutions) {
-                try {
-                    snapshot.restore(tree);
-                } catch (RuntimeException exception) {
-                    Constants.LOG.warn("Skipping malformed resolution in RecipeForest root '{}'", recipeId, exception);
-                }
-            }
-        }
-
-        private void restoreFolds(MaterialNode root) {
-            folds.forEach((path, state) -> {
-                MaterialNode node = findNode(root, path);
-                if (node != null) {
-                    node.state = state;
-                }
-            });
-        }
-
-        private static void captureFolds(MaterialNode node, String path, Map<String, FoldState> folds) {
-            folds.put(path, node.state);
-            if (node.children != null) {
-                for (int i = 0; i < node.children.size(); i++) {
-                    captureFolds(node.children.get(i), path.isEmpty() ? Integer.toString(i) : path + '/' + i, folds);
-                }
-            }
-        }
-
-        private static MaterialNode findNode(MaterialNode node, String path) {
-            if (path.isEmpty()) {
-                return node;
-            }
-            for (String part : path.split("/")) {
-                if (node.children == null) {
-                    return null;
-                }
-                try {
-                    int index = Integer.parseInt(part);
-                    if (index < 0 || index >= node.children.size()) {
-                        return null;
-                    }
-                    node = node.children.get(index);
-                } catch (NumberFormatException exception) {
-                    return null;
-                }
-            }
-            return node;
-        }
-    }
-
-    private static final class ResolutionSnapshot {
-        private final JsonElement ingredient;
-        private final String recipeId;
-        private final JsonElement selectedStack;
-
-        private ResolutionSnapshot(JsonElement ingredient, String recipeId, JsonElement selectedStack) {
-            this.ingredient = ingredient;
-            this.recipeId = recipeId;
-            this.selectedStack = selectedStack;
-        }
-
-        private static ResolutionSnapshot capture(EmiIngredient ingredient, EmiRecipe recipe) {
-            JsonElement ingredientJson = EmiIngredientSerializer.getSerialized(ingredient);
-            if (ingredientJson == null) {
-                return null;
-            }
-            if (recipe == null) {
-                return new ResolutionSnapshot(ingredientJson, null, null);
-            }
-            if (recipe instanceof EmiResolutionRecipe resolution) {
-                JsonElement stackJson = EmiIngredientSerializer.getSerialized(resolution.stack);
-                return stackJson == null ? null : new ResolutionSnapshot(ingredientJson, null, stackJson);
-            }
-            return recipe.getId() == null ? null
-                : new ResolutionSnapshot(ingredientJson, recipe.getId().toString(), null);
-        }
-
-        private static ResolutionSnapshot fromJson(JsonObject object) {
-            if (!object.has("ingredient")) {
-                return null;
-            }
-            String recipeId = object.has("recipe") ? object.get("recipe").getAsString() : null;
-            JsonElement stack = object.has("stack") ? object.get("stack").deepCopy() : null;
-            return new ResolutionSnapshot(object.get("ingredient").deepCopy(), recipeId, stack);
-        }
-
-        private JsonObject toJson() {
-            JsonObject object = new JsonObject();
-            object.add("ingredient", ingredient.deepCopy());
-            if (recipeId != null) {
-                object.addProperty("recipe", recipeId);
-            }
-            if (selectedStack != null) {
-                object.add("stack", selectedStack.deepCopy());
-            }
-            return object;
-        }
-
-        private void restore(MaterialTree tree) {
-            EmiIngredient key = EmiIngredientSerializer.getDeserialized(ingredient.deepCopy());
-            if (key.isEmpty()) {
-                return;
-            }
-            EmiRecipe recipe = null;
-            if (selectedStack != null) {
-                EmiIngredient stack = EmiIngredientSerializer.getDeserialized(selectedStack.deepCopy());
-                if (!stack.isEmpty() && stack.getEmiStacks().size() == 1) {
-                    recipe = new EmiResolutionRecipe(key, stack.getEmiStacks().get(0));
-                } else {
-                    return;
-                }
-            } else if (recipeId != null) {
-                recipe = EmiApi.getRecipeManager().getRecipe(EmiPort.id(recipeId));
-                if (recipe == null) {
-                    return;
-                }
-            }
-            tree.addResolution(key, recipe);
-        }
-    }
-
 }

@@ -496,6 +496,8 @@ class ForestBehaviorTest {
         Object selectedChild = ((List<?>) field(selectedGoal, "children")).get(0);
         field(selectedChild, "state", enumConstant(runtime.type("dev.emi.emi.bom.FoldState"), "COLLAPSED"));
 
+        Class<?> bookmarks = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks");
+        call(bookmarks, "addTree", types(String.class), "Before reload");
         call(manager, "beginRecipeReload", types());
         assertTrue((boolean) call(manager, "isEmpty", types()));
         assertTrue((boolean) call(manager, "hasPendingRecipeReload", types()));
@@ -523,6 +525,21 @@ class ForestBehaviorTest {
         Object restoredChild = ((List<?>) field(field(restored.get(1), "goal"), "children")).get(0);
         assertEquals("COLLAPSED", field(restoredChild, "state").toString());
         assertSame(newResolution, castMap(field(restored.get(1), "resolutions")).get(ingredient));
+
+        call(bookmarks, "load", types());
+        Object bookmark = ((List<?>) call(bookmarks, "trees", types())).getFirst();
+        assertTrue((boolean) call(bookmark.getClass(), bookmark, "apply", types()));
+        List<?> fromDisk = (List<?>) call(manager, "getTrees", types());
+        assertEquals(3, fromDisk.size());
+        assertEquals(2L, field(fromDisk.get(0), "batches"));
+        assertEquals(4L, field(fromDisk.get(1), "batches"));
+        assertEquals(5L, field(fromDisk.get(2), "batches"));
+        assertEquals(1, call(manager, "getSelectedIndex", types()));
+        assertTrue((boolean) call(manager, "isCraftingMode", types()));
+        Object savedGoal = field(fromDisk.get(1), "goal");
+        assertSame(newDuplicate, field(savedGoal, "recipe"));
+        assertEquals("COLLAPSED", field(((List<?>) field(savedGoal, "children")).getFirst(), "state").toString());
+        assertSame(newResolution, castMap(field(fromDisk.get(1), "resolutions")).get(ingredient));
     }
 
     @Test
