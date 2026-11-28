@@ -1,30 +1,14 @@
 # EMI RecipeForest
 
-[EMI](https://github.com/emilyploszaj/emi) addon that can makes multiple Recipe Trees Available.
+EMI addon for managing multiple recipe roots and viewing their combined material costs.
 
-## Working platform / Version Compatibility
+## Compatibility
 
-| Minecraft | EMI             | [Fabric](https://fabricmc.net/) | [Forge](https://files.minecraftforge.net/net/minecraftforge/forge/) | [NeoForge](https://neoforged.net/) |
-|-----------|-----------------|---------------------------------|---------------------------------------------------------------------|------------------------------------|
-| 1.21.2 +  | No              | 🔵                              | 🔴                                                                  | 🔵                                 |
-| 1.21.1    | 1.1.13 - 1.1.24 | 🟢                              | 🔴                                                                  | 🟢                                 |
-| 1.20.1    | 1.1.13 - 1.1.24 | 🟢                              | 🟢                                                                  | 🔴                                 |
-| Others    | -               | 🔴                              | 🔴                                                                  | 🔴                                 |
+| Minecraft | Loaders | EMI |
+| --- | --- | --- |
+| 1.21.1 (`1.21` branch) | Fabric, NeoForge | 1.1.13–1.1.24 |
+| 1.20.1 (`1.20` branch) | Fabric, Forge | 1.1.13–1.1.24 |
 
+Build with the JDK for the selected branch using `./gradlew build`.
 
-🟢 : Works \
-🟡 : Working on \
-🔵 : Planned | If EMI updates \
-🔴 : I won't
-
-### Current Version and Compatibility
-
-| EMI RecipeForest | EMI             | Mod loader           |
-|------------------|-----------------|----------------------|
-| 0.1.0 (Fabric)   | 1.1.13 - 1.1.24 | Fabric [0.16.5,)     |
-| 0.1.0 (NeoForge) | 1.1.13 - 1.1.24 | NeoForge [21.1.28,)  |
-
-
-## Note
-
-The idea is from [EMI PR#1100](https://github.com/emilyploszaj/emi/pull/1100).
+Inspired by [EMI PR #1100](https://github.com/emilyploszaj/emi/pull/1100).
