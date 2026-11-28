@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Gradle wrapper can be run directly on Linux.
 - Refreshing the Roots sidebar scales linearly with the number of forest roots.
 - Saved forests and recipe reloads preserve roots that target a secondary recipe output.
+- Roots sidebar cards show the current goal and recipe after a recipe resolution changes.
 
 ### Changed
 

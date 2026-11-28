@@ -572,6 +572,37 @@ class ForestBehaviorTest {
     }
 
     @Test
+    void rootsSidebarRefreshesRecipeAndPreservesCardsAcrossReorder() throws Exception {
+        Object target = runtime.stack("card-target", 1);
+        Object original = runtime.recipe("sidebar:original", target, List.of());
+        Object alternative = runtime.recipe("sidebar:alternative",
+                List.of(runtime.stack("card-byproduct", 1), target), List.of());
+        call(manager, "add", types("dev.emi.emi.api.recipe.EmiRecipe"), original);
+        call(manager, "add", types("dev.emi.emi.api.recipe.EmiRecipe"), original);
+        Class<?> sidebar = runtime.type("io.github.mango_clark.emirecipeforest.screen.ForestSidebar");
+        Object panel = sidebar.getConstructor(boolean.class).newInstance(true);
+        call(sidebar, panel, "populate", types(int.class, int.class, int.class, int.class, boolean.class, List.class),
+                0, 0, 2, 2, false, List.of());
+        Object space = panel.getClass().getField("space").get(panel);
+        Class<?> screenSpace = runtime.type("dev.emi.emi.screen.EmiScreenManager$ScreenSpace");
+        List<?> cards = (List<?>) call(screenSpace, space, "getStacks", types());
+        assertNotSame(cards.get(0), cards.get(1));
+        assertTrue((boolean) call(manager, "move", types(int.class, int.class), 1, 0));
+        List<?> reordered = (List<?>) call(screenSpace, space, "getStacks", types());
+        assertSame(cards.get(1), reordered.get(0));
+        assertSame(cards.get(0), reordered.get(1));
+
+        call(manager, "addResolution", types("dev.emi.emi.api.stack.EmiIngredient",
+                "dev.emi.emi.api.recipe.EmiRecipe", boolean.class), target, alternative, false);
+        List<?> refreshed = (List<?>) call(screenSpace, space, "getStacks", types());
+        Object changed = refreshed.getFirst();
+        assertAll(
+                () -> assertSame(alternative, call(changed.getClass(), changed, "getRecipe", types())),
+                () -> assertEquals(target, call(changed.getClass(), changed, "getStack", types())),
+                () -> assertSame(reordered.get(1), refreshed.get(1)));
+    }
+
+    @Test
     void reloadSnapshotSurvivesRetryUntilSuccess() throws Exception {
         Object oldRecipe = runtime.recipe("reload:retry", runtime.stack("retry-old", 1), List.of());
         call(manager, "add", types("dev.emi.emi.api.recipe.EmiRecipe"), oldRecipe);

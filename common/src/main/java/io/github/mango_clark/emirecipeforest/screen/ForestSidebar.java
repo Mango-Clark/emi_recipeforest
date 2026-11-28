@@ -89,7 +89,12 @@ public final class ForestSidebar extends SidebarPanel {
         rootCards.keySet().removeIf(tree -> !liveTrees.contains(tree));
         List<RootCard> cards = new ArrayList<>(trees.size());
         for (MaterialTree tree : trees) {
-            cards.add(rootCards.computeIfAbsent(tree, RootCard::new));
+            RootCard card = rootCards.get(tree);
+            if (card == null || card.getRecipe() != tree.goal.recipe || !card.getStack().equals(tree.goal.ingredient)) {
+                card = new RootCard(tree);
+                rootCards.put(tree, card);
+            }
+            cards.add(card);
         }
         return cards;
     }
@@ -114,9 +119,17 @@ public final class ForestSidebar extends SidebarPanel {
         private final MaterialTree tree;
 
         private RootCard(MaterialTree tree) {
-            super(tree.goal.recipe.getOutputs().isEmpty() ? EmiStack.EMPTY
-                    : tree.goal.recipe.getOutputs().get(0), tree.goal.recipe);
+            super(cardStack(tree), tree.goal.recipe);
             this.tree = tree;
+        }
+
+        private static EmiIngredient cardStack(MaterialTree tree) {
+            for (EmiStack output : tree.goal.recipe.getOutputs()) {
+                if (output.equals(tree.goal.ingredient)) {
+                    return output;
+                }
+            }
+            return tree.goal.ingredient;
         }
 
         /** @return current canonical index, or -1 after this root was removed */

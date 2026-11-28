@@ -248,14 +248,28 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 """),
             Map.entry("dev.emi.emi.runtime.EmiFavorite", """
                 package dev.emi.emi.runtime;
-                public class EmiFavorite {
+                import dev.emi.emi.api.recipe.EmiRecipe;
+                import dev.emi.emi.api.stack.EmiIngredient;
+                import dev.emi.emi.api.stack.EmiStack;
+                public class EmiFavorite implements EmiIngredient {
+                    private final EmiIngredient stack;
+                    private final EmiRecipe recipe;
+                    public EmiFavorite(EmiIngredient stack, EmiRecipe recipe) { this.stack=stack; this.recipe=recipe; }
+                    public EmiIngredient getStack() { return stack; }
+                    public EmiRecipe getRecipe() { return recipe; }
+                    public java.util.List<EmiStack> getEmiStacks() { return stack.getEmiStacks(); }
+                    public EmiIngredient copy() { return new EmiFavorite(stack.copy(),recipe); }
+                    public long getAmount() { return stack.getAmount(); }
+                    public EmiIngredient setAmount(long amount) { return this; }
+                    public float getChance() { return 1; }
+                    public EmiIngredient setChance(float chance) { return this; }
                     public static final class Synthetic extends EmiFavorite {
                         public final dev.emi.emi.api.recipe.EmiRecipe recipe;
                         public final dev.emi.emi.api.stack.EmiIngredient ingredient;
                         public final long batches,amount,total;
                         public final int state;
-                        public Synthetic(dev.emi.emi.api.recipe.EmiRecipe recipe,long batches,long amount,long total,int state){this.recipe=recipe;this.ingredient=null;this.batches=batches;this.amount=amount;this.total=total;this.state=state;}
-                        public Synthetic(dev.emi.emi.api.stack.EmiIngredient ingredient,long amount,long total){this.recipe=null;this.ingredient=ingredient;this.batches=0;this.amount=amount;this.total=total;this.state=0;}
+                        public Synthetic(dev.emi.emi.api.recipe.EmiRecipe recipe,long batches,long amount,long total,int state){super(recipe.getOutputs().get(0),recipe);this.recipe=recipe;this.ingredient=null;this.batches=batches;this.amount=amount;this.total=total;this.state=state;}
+                        public Synthetic(dev.emi.emi.api.stack.EmiIngredient ingredient,long amount,long total){super(ingredient,null);this.recipe=null;this.ingredient=ingredient;this.batches=0;this.amount=amount;this.total=total;this.state=0;}
                     }
                 }
                 """),
@@ -382,7 +396,51 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 package dev.emi.emi.api.stack.serializer; public interface EmiIngredientSerializer<T extends dev.emi.emi.api.stack.EmiIngredient> { public static com.google.gson.JsonElement getSerialized(dev.emi.emi.api.stack.EmiIngredient value){if(value==null||value.isEmpty())return null;var stack=value.getEmiStacks().get(0);var object=new com.google.gson.JsonObject();object.addProperty("stack",stack.toString());return object;} public static dev.emi.emi.api.stack.EmiIngredient getDeserialized(com.google.gson.JsonElement value){if(value==null||!value.isJsonObject())return dev.emi.emi.api.stack.EmiStack.EMPTY;String encoded=value.getAsJsonObject().get("stack").getAsString();int split=encoded.lastIndexOf('x');if(split<0)return dev.emi.emi.api.stack.EmiStack.EMPTY;return new dev.emi.emi.api.stack.EmiStack(encoded.substring(0,split),Long.parseLong(encoded.substring(split+1)));} }
                 """),
             Map.entry("dev.emi.emi.screen.EmiScreenManager", """
-                package dev.emi.emi.screen; public final class EmiScreenManager { public static final Search search=new Search(); public static void repopulatePanels(dev.emi.emi.config.SidebarType type){} public static final class Search { public void setValue(String value){} } }
+                package dev.emi.emi.screen;
+                import java.util.List;
+                import java.util.function.Supplier;
+                import dev.emi.emi.api.stack.EmiIngredient;
+                import dev.emi.emi.api.widget.Bounds;
+                import dev.emi.emi.config.SidebarPages;
+                import dev.emi.emi.config.SidebarSide;
+                import dev.emi.emi.config.SidebarType;
+                public final class EmiScreenManager {
+                    public static final Search search=new Search();
+                    public static void repopulatePanels(SidebarType type){}
+                    public static final class Search { public void setValue(String value){} }
+                    public static class SidebarPanel {
+                        public ScreenSpace space;
+                        protected List<ScreenSpace> spaces;
+                        public SidebarPanel(SidebarSide side, SidebarPages pages) {}
+                        public boolean isSearch() { return false; }
+                        public boolean supportsType(SidebarType type) { return false; }
+                        public void setType(SidebarType type) {}
+                        public void cycleType(int amount) {}
+                        protected void setSpaces(ScreenSpace space, List<ScreenSpace> spaces) {
+                            this.space=space; this.spaces=spaces;
+                        }
+                    }
+                    public static class ScreenSpace {
+                        public ScreenSpace(int x, int y, int columns, int rows, boolean rtl, List<Bounds> exclusion,
+                                Supplier<SidebarType> type, boolean search) {}
+                        public List<? extends EmiIngredient> getStacks() { return List.of(); }
+                    }
+                }
+                """),
+            Map.entry("dev.emi.emi.api.widget.Bounds", """
+                package dev.emi.emi.api.widget; public class Bounds {}
+                """),
+            Map.entry("dev.emi.emi.config.SidebarSide", """
+                package dev.emi.emi.config; public enum SidebarSide { LEFT }
+                """),
+            Map.entry("dev.emi.emi.config.SidebarSettings", """
+                package dev.emi.emi.config; public enum SidebarSettings { LEFT }
+                """),
+            Map.entry("dev.emi.emi.config.SidebarPages", """
+                package dev.emi.emi.config;
+                public record SidebarPages(java.util.List<SidebarPage> pages, SidebarSettings settings) {
+                    public record SidebarPage(SidebarType type) {}
+                }
                 """),
             Map.entry("dev.emi.emi.config.SidebarType", """
                 package dev.emi.emi.config; public enum SidebarType { EMPTY }
