@@ -14,6 +14,7 @@ import dev.emi.emi.api.EmiApi;
 import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.recipe.EmiResolutionRecipe;
 import dev.emi.emi.api.stack.EmiIngredient;
+import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.stack.serializer.EmiIngredientSerializer;
 import dev.emi.emi.bom.FoldState;
 import dev.emi.emi.bom.MaterialNode;
@@ -24,13 +25,15 @@ import io.github.mango_clark.emirecipeforest.Constants;
 public final class RootSnapshot {
     private final String recipeId;
     private final long batches;
+    private final JsonElement goal;
     private final List<ResolutionSnapshot> resolutions;
     private final Map<String, FoldState> folds;
 
-    private RootSnapshot(String recipeId, long batches, List<ResolutionSnapshot> resolutions,
+    private RootSnapshot(String recipeId, long batches, JsonElement goal, List<ResolutionSnapshot> resolutions,
             Map<String, FoldState> folds) {
         this.recipeId = recipeId;
         this.batches = batches;
+        this.goal = goal == null ? null : goal.deepCopy();
         this.resolutions = List.copyOf(resolutions);
         this.folds = Map.copyOf(folds);
     }
@@ -49,7 +52,10 @@ public final class RootSnapshot {
         }
         Map<String, FoldState> folds = new LinkedHashMap<>();
         captureFolds(tree.goal, "", folds);
-        return new RootSnapshot(tree.goal.recipe.getId().toString(), tree.batches, resolutions, folds);
+        List<EmiStack> outputs = tree.goal.recipe.getOutputs();
+        JsonElement goal = !outputs.isEmpty() && outputs.getFirst().equals(tree.goal.ingredient)
+                ? null : EmiIngredientSerializer.getSerialized(tree.goal.ingredient);
+        return new RootSnapshot(tree.goal.recipe.getId().toString(), tree.batches, goal, resolutions, folds);
     }
 
     /** Reads the root format used in saved bookmark files. */
@@ -79,7 +85,7 @@ public final class RootSnapshot {
             }
         }
         return new RootSnapshot(object.get("recipe").getAsString(),
-            readBatches(object), resolutions, folds);
+                readBatches(object), object.get("goal"), resolutions, folds);
     }
 
     private static long readBatches(JsonObject object) {
@@ -95,6 +101,9 @@ public final class RootSnapshot {
         JsonObject object = new JsonObject();
         object.addProperty("recipe", recipeId);
         object.addProperty("batches", batches);
+        if (goal != null) {
+            object.add("goal", goal.deepCopy());
+        }
         JsonArray resolutionJson = new JsonArray();
         for (ResolutionSnapshot resolution : resolutions) {
             resolutionJson.add(resolution.toJson());
@@ -118,6 +127,16 @@ public final class RootSnapshot {
             return null;
         }
         MaterialTree tree = new MaterialTree(recipe);
+        if (goal != null) {
+            EmiIngredient savedGoal = EmiIngredientSerializer.getDeserialized(goal.deepCopy());
+            EmiStack output = recipe.getOutputs().stream().filter(savedGoal::equals).findFirst().orElse(null);
+            if (output == null) {
+                return null;
+            }
+            tree.goal = new MaterialNode(output);
+            tree.goal.defineRecipe(recipe);
+            tree.recalculate();
+        }
         tree.batches = Math.max(1, batches);
         restoreResolutions(tree);
         restoreFolds(tree.goal);

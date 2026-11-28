@@ -58,9 +58,13 @@ final class IsolatedEmiRuntime implements AutoCloseable {
     }
 
     Object recipe(String id, Object output, List<?> inputs) throws Exception {
+        return recipe(id, List.of(output), inputs);
+    }
+
+    Object recipe(String id, List<?> outputs, List<?> inputs) throws Exception {
         return type("dev.emi.emi.api.recipe.TestRecipe")
-                .getConstructor(String.class, type("dev.emi.emi.api.stack.EmiStack"), List.class)
-                .newInstance(id, output, inputs);
+                .getConstructor(String.class, List.class, List.class)
+                .newInstance(id, outputs, inputs);
     }
 
     @Override
@@ -203,7 +207,7 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 """),
             Map.entry("dev.emi.emi.api.recipe.TestRecipe", """
                 package dev.emi.emi.api.recipe;
-                public final class TestRecipe implements EmiRecipe { private final net.minecraft.resources.ResourceLocation id; private final dev.emi.emi.api.stack.EmiStack output; private final java.util.List<dev.emi.emi.api.stack.EmiIngredient> inputs; public TestRecipe(String id,dev.emi.emi.api.stack.EmiStack output,java.util.List<dev.emi.emi.api.stack.EmiIngredient> inputs){this.id=new net.minecraft.resources.ResourceLocation(id);this.output=output;this.inputs=inputs;} public net.minecraft.resources.ResourceLocation getId(){return id;} public java.util.List<dev.emi.emi.api.stack.EmiIngredient> getInputs(){return inputs;} public java.util.List<dev.emi.emi.api.stack.EmiStack> getOutputs(){return java.util.List.of(output);} }
+                public final class TestRecipe implements EmiRecipe { private final net.minecraft.resources.ResourceLocation id; private final java.util.List<dev.emi.emi.api.stack.EmiStack> outputs; private final java.util.List<dev.emi.emi.api.stack.EmiIngredient> inputs; public TestRecipe(String id,java.util.List<dev.emi.emi.api.stack.EmiStack> outputs,java.util.List<dev.emi.emi.api.stack.EmiIngredient> inputs){this.id=new net.minecraft.resources.ResourceLocation(id);this.outputs=outputs;this.inputs=inputs;} public net.minecraft.resources.ResourceLocation getId(){return id;} public java.util.List<dev.emi.emi.api.stack.EmiIngredient> getInputs(){return inputs;} public java.util.List<dev.emi.emi.api.stack.EmiStack> getOutputs(){return outputs;} }
                 """),
             Map.entry("dev.emi.emi.api.recipe.EmiResolutionRecipe", """
                 package dev.emi.emi.api.recipe;

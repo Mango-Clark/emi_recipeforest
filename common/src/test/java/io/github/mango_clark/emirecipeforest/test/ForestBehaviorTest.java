@@ -1,5 +1,6 @@
 package io.github.mango_clark.emirecipeforest.test;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -540,6 +541,34 @@ class ForestBehaviorTest {
         assertSame(newDuplicate, field(savedGoal, "recipe"));
         assertEquals("COLLAPSED", field(((List<?>) field(savedGoal, "children")).getFirst(), "state").toString());
         assertSame(newResolution, castMap(field(fromDisk.get(1), "resolutions")).get(ingredient));
+    }
+
+    @Test
+    void savedAndReloadedRootsKeepTheirGoalWhenItIsNotTheFirstOutput() throws Exception {
+        Class<?> bookmarks = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks");
+        Object goal = runtime.stack("target", 1);
+        Object byproduct = runtime.stack("byproduct", 1);
+        Object original = runtime.recipe("snapshot:original", goal, List.of());
+        Object alternative = runtime.recipe("snapshot:alternative", List.of(byproduct, goal), List.of());
+        registerRecipe(alternative);
+        Object root = call(manager, "add", types("dev.emi.emi.api.recipe.EmiRecipe"), original);
+        call(manager, "addResolution", types("dev.emi.emi.api.stack.EmiIngredient",
+                "dev.emi.emi.api.recipe.EmiRecipe", boolean.class), goal, alternative, false);
+        assertEquals(goal, field(field(root, "goal"), "ingredient"));
+        assertSame(alternative, field(field(root, "goal"), "recipe"));
+        call(bookmarks, "addTree", types(String.class), "Secondary output");
+
+        call(manager, "beginRecipeReload", types());
+        call(manager, "finishRecipeReload", types());
+        Object reloadGoal = field(call(manager, "getSelectedTree", types()), "goal");
+
+        call(bookmarks, "load", types());
+        Object saved = ((List<?>) call(bookmarks, "trees", types())).getFirst();
+        assertTrue((boolean) call(saved.getClass(), saved, "apply", types()));
+        Object savedGoal = field(call(manager, "getSelectedTree", types()), "goal");
+        assertAll(
+                () -> assertEquals(goal, field(reloadGoal, "ingredient"), "EMI reload goal"),
+                () -> assertEquals(goal, field(savedGoal, "ingredient"), "Saved Forest goal"));
     }
 
     @Test
