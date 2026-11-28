@@ -2,6 +2,7 @@ package io.github.mango_clark.emirecipeforest.test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -13,6 +14,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.ToLongFunction;
 
 import org.junit.jupiter.api.AfterAll;
@@ -178,6 +181,32 @@ class ForestBehaviorTest {
     }
 
     @Test
+    void backgroundBookmarkReloadSerializesWithSearchAndSettingWrites() throws Exception {
+        Class<?> bookmarks = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks");
+        Object minecraft = call(runtime.type("net.minecraft.client.Minecraft"), "getInstance", types());
+        call(bookmarks, "addSearch", types(String.class), "first search");
+
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            var reload = worker.submit(() -> call(bookmarks, "load", types()));
+            Runnable task = (Runnable) invoke(minecraft, "awaitTask", types());
+            assertNotNull(task);
+            try {
+                call(bookmarks, "addSearch", types(String.class), "second search");
+                call(bookmarks, "setListLength", types(int.class), 12);
+            } finally {
+                task.run();
+            }
+            reload.get(5, TimeUnit.SECONDS);
+        }
+
+        List<?> searches = (List<?>) call(bookmarks, "searches", types());
+        assertEquals(2, searches.size());
+        assertEquals("first search", invoke(searches.get(0), "query", types()));
+        assertEquals("second search", invoke(searches.get(1), "query", types()));
+        assertEquals(12, call(bookmarks, "getListLength", types()));
+    }
+
+    @Test
     void configSnapshotCountsAndRevertsRecipeForestChanges() throws Exception {
         Class<?> bookmarks = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks");
         Object original = call(bookmarks, "captureConfigState", types());
@@ -291,12 +320,9 @@ class ForestBehaviorTest {
         Object middle = runtime.stack("middle", 1);
         Object second = call(manager, "add", types("dev.emi.emi.api.recipe.EmiRecipe"),
                 runtime.recipe("test:second", runtime.stack("second", 1), List.of(middle)));
-        Object secondChild = ((List<?>) field(field(second, "goal"), "children")).get(0);
-        Object nestedMatch = runtime.type("dev.emi.emi.bom.MaterialNode")
-                .getConstructor(runtime.type("dev.emi.emi.api.stack.EmiIngredient")).newInstance(ingredient);
-        @SuppressWarnings("unchecked")
-        List<Object> nestedChildren = (List<Object>) field(secondChild, "children");
-        nestedChildren.add(nestedMatch);
+        Object middleRecipe = runtime.recipe("test:middle", middle, List.of(ingredient));
+        call(manager, "addResolution", types("dev.emi.emi.api.stack.EmiIngredient",
+                "dev.emi.emi.api.recipe.EmiRecipe", scope), middle, middleRecipe, enumConstant(scope, "SELECTED_ROOT"));
         Object third = call(manager, "add", types("dev.emi.emi.api.recipe.EmiRecipe"),
                 runtime.recipe("test:third", runtime.stack("third", 1), List.of(runtime.stack("other", 1))));
         call(manager, "select", types(int.class), 0);
@@ -305,7 +331,7 @@ class ForestBehaviorTest {
                 "dev.emi.emi.api.recipe.EmiRecipe", scope), ingredient, resolution,
                 enumConstant(scope, "SELECTED_ROOT"));
         assertSame(resolution, castMap(field(first, "resolutions")).get(ingredient));
-        assertTrue(castMap(field(second, "resolutions")).isEmpty());
+        assertFalse(castMap(field(second, "resolutions")).containsKey(ingredient));
         assertTrue(castMap(field(third, "resolutions")).isEmpty());
         call(manager, "addResolution", types("dev.emi.emi.api.stack.EmiIngredient",
                 "dev.emi.emi.api.recipe.EmiRecipe", scope), ingredient, null,
@@ -313,7 +339,7 @@ class ForestBehaviorTest {
         assertTrue(castMap(field(first, "resolutions")).containsKey(ingredient));
         assertNull(castMap(field(first, "resolutions")).get(ingredient));
 
-        clearResolutions(first, second, third);
+        clearResolution(ingredient, first, second, third);
         call(manager, "addResolution", types("dev.emi.emi.api.stack.EmiIngredient",
                 "dev.emi.emi.api.recipe.EmiRecipe", scope), ingredient, resolution,
                 enumConstant(scope, "MATCHING_ROOTS"));
@@ -327,7 +353,7 @@ class ForestBehaviorTest {
         assertNull(castMap(field(second, "resolutions")).get(ingredient));
         assertFalse(castMap(field(third, "resolutions")).containsKey(ingredient));
 
-        clearResolutions(first, second, third);
+        clearResolution(ingredient, first, second, third);
         call(manager, "addResolution", types("dev.emi.emi.api.stack.EmiIngredient",
                 "dev.emi.emi.api.recipe.EmiRecipe", boolean.class), ingredient, resolution, true);
         assertSame(resolution, castMap(field(first, "resolutions")).get(ingredient));
@@ -339,6 +365,46 @@ class ForestBehaviorTest {
         assertNull(castMap(field(first, "resolutions")).get(ingredient));
         assertNull(castMap(field(second, "resolutions")).get(ingredient));
         assertNull(castMap(field(third, "resolutions")).get(ingredient));
+    }
+
+    @Test
+    void overflowingResolutionLeavesEveryTargetRootUnchanged() throws Exception {
+        Object output = runtime.stack("transaction-output", 1);
+        Object input = runtime.stack("transaction-input", 1);
+        Object original = runtime.recipe("test:transaction-original", output, List.of(input));
+        Object alternate = runtime.recipe("test:transaction-alternate", output,
+                List.of(runtime.stack("transaction-input", 2)));
+        Object first = call(manager, "add", types("dev.emi.emi.api.recipe.EmiRecipe"), original);
+        Object second = call(manager, "add", types("dev.emi.emi.api.recipe.EmiRecipe"), original);
+        Object firstGoal = field(first, "goal");
+        Object secondGoal = field(second, "goal");
+        Class<?>[] resolutionTypes = types("dev.emi.emi.api.stack.EmiIngredient",
+                "dev.emi.emi.api.recipe.EmiRecipe", boolean.class);
+
+        assertTrue((boolean) call(manager, "tryChangeBatches", types(List.class, ToLongFunction.class),
+                List.of(second), (ToLongFunction<Object>) tree -> Long.MAX_VALUE - 1));
+        call(manager, "addResolution", resolutionTypes, output, alternate, true);
+        assertSame(second, call(manager, "getSelectedTree", types()));
+        assertSame(firstGoal, field(first, "goal"));
+        assertSame(secondGoal, field(second, "goal"));
+        assertSame(original, field(firstGoal, "recipe"));
+        assertSame(original, field(secondGoal, "recipe"));
+        assertTrue(castMap(field(first, "resolutions")).isEmpty());
+        assertTrue(castMap(field(second, "resolutions")).isEmpty());
+
+        assertTrue((boolean) call(manager, "tryChangeBatches", types(List.class, ToLongFunction.class),
+                List.of(first, second), (ToLongFunction<Object>) tree -> Long.MAX_VALUE / 2));
+        call(manager, "addResolution", resolutionTypes, output, alternate, true);
+        assertSame(firstGoal, field(first, "goal"));
+        assertSame(secondGoal, field(second, "goal"));
+        assertTrue(castMap(field(first, "resolutions")).isEmpty());
+        assertTrue(castMap(field(second, "resolutions")).isEmpty());
+
+        assertTrue((boolean) call(manager, "tryChangeBatches", types(List.class, ToLongFunction.class),
+                List.of(first, second), (ToLongFunction<Object>) tree -> 1));
+        call(manager, "addResolution", resolutionTypes, output, alternate, true);
+        assertSame(alternate, field(field(first, "goal"), "recipe"));
+        assertSame(alternate, field(field(second, "goal"), "recipe"));
     }
 
     @Test
@@ -577,6 +643,28 @@ class ForestBehaviorTest {
         assertFalse((boolean) call(bookmark, restored, "apply", types()));
         assertEquals(1, call(manager, "size", types()));
         assertSame(existingTree, call(manager, "getSelectedTree", types()));
+    }
+
+    @Test
+    void bookmarkSelectsSameRootWhenAnEarlierRecipeIsMissing() throws Exception {
+        Class<?> bookmarks = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks");
+        Object missing = runtime.recipe("bookmark:missing", runtime.stack("bookmark-missing", 1), List.of());
+        Object selected = runtime.recipe("bookmark:selected", runtime.stack("bookmark-selected", 1), List.of());
+        Object trailing = runtime.recipe("bookmark:trailing", runtime.stack("bookmark-trailing", 1), List.of());
+        for (Object recipe : List.of(missing, selected, trailing)) {
+            call(manager, "add", types("dev.emi.emi.api.recipe.EmiRecipe"), recipe);
+        }
+        assertTrue((boolean) call(manager, "select", types(int.class), 1));
+        call(bookmarks, "addTree", types(String.class), "Three roots");
+        call(bookmarks, "load", types());
+        Object saved = ((List<?>) call(bookmarks, "trees", types())).get(0);
+        registerRecipe(selected);
+        registerRecipe(trailing);
+
+        assertTrue((boolean) invoke(saved, "apply", types()));
+        assertEquals(2, call(manager, "size", types()));
+        assertEquals(0, call(manager, "getSelectedIndex", types()));
+        assertSame(selected, field(field(call(manager, "getSelectedTree", types()), "goal"), "recipe"));
     }
 
     @Test
@@ -951,9 +1039,9 @@ class ForestBehaviorTest {
         call(recipeManager.getClass(), recipeManager, "put", types("dev.emi.emi.api.recipe.EmiRecipe"), recipe);
     }
 
-    private static void clearResolutions(Object... trees) throws Exception {
+    private static void clearResolution(Object ingredient, Object... trees) throws Exception {
         for (Object tree : trees) {
-            castMap(field(tree, "resolutions")).clear();
+            castMap(field(tree, "resolutions")).remove(ingredient);
         }
     }
 

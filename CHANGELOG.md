@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Ctrl+R selects a supported recipe in one pass instead of retrying random recipes up to 100,000 times.
 - Forest horizontal panning includes the actual node, material-cost, leftover, and quantity-label extents at the current zoom.
 - Fabric metadata links to RecipeForest's source repository instead of Fabric's example project and homepage.
+- Fabric release builds use the runtime names of Minecraft classes and methods when checking EMI compatibility and applying mixins.
+- Restoring a Saved Forest keeps the selected root when earlier recipes are missing.
+- Changing a Forest recipe preserves the previous selections when the new material totals would overflow.
+- Reloading recipes preserves saved searches and settings changed while EMI is reloading.
+- NeoForge metadata points to the bundled RecipeForest icon.
+- The Gradle wrapper can be run directly on Linux.
 
 ### Changed
 

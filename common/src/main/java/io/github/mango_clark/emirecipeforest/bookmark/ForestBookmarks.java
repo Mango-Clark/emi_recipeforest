@@ -34,6 +34,7 @@ import dev.emi.emi.bom.MaterialTree;
 import dev.emi.emi.screen.EmiScreenManager;
 import io.github.mango_clark.emirecipeforest.Constants;
 import io.github.mango_clark.emirecipeforest.forest.ForestManager;
+import io.github.mango_clark.emirecipeforest.input.ForestBind;
 import io.github.mango_clark.emirecipeforest.screen.RecipeForestTextures;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -485,8 +486,23 @@ public final class ForestBookmarks {
         return card instanceof TreeBookmark tree && tree.apply();
     }
 
-    /** Loads addon configuration and bookmark cards, resetting to defaults on missing data. */
+    /** Loads addon configuration, bookmark cards, and bindings on the client thread. */
     public static void load() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.isSameThread()) {
+            loadOnClientThread();
+        } else {
+            // EMI's reload worker refreshes the client panels after this hook returns.
+            client.submit(ForestBookmarks::loadOnClientThread).join();
+        }
+    }
+
+    private static void loadOnClientThread() {
+        loadFromDisk();
+        ForestBind.INSTANCE.reloadFromBookmarks();
+    }
+
+    private static void loadFromDisk() {
         CARDS.clear();
         rootGridColumns = 8;
         rootGridRows = 2;
@@ -871,8 +887,10 @@ public final class ForestBookmarks {
          */
         public boolean apply() {
             List<MaterialTree> prepared = new ArrayList<>();
+            int preparedSelection = selectedIndex;
             try {
-                for (RootSnapshot snapshot : roots) {
+                for (int i = 0; i < roots.size(); i++) {
+                    RootSnapshot snapshot = roots.get(i);
                     try {
                         EmiRecipe recipe = EmiApi.getRecipeManager().getRecipe(EmiPort.id(snapshot.recipeId));
                         if (recipe == null || !recipe.supportsRecipeTree()) {
@@ -882,6 +900,9 @@ public final class ForestBookmarks {
                         tree.batches = Math.max(1, snapshot.batches);
                         snapshot.restoreResolutions(tree);
                         snapshot.restoreFolds(tree.goal);
+                        if (i == selectedIndex) {
+                            preparedSelection = prepared.size();
+                        }
                         prepared.add(tree);
                     } catch (RuntimeException exception) {
                         Constants.LOG.warn("Skipping invalid root '{}' in RecipeForest bookmark '{}'",
@@ -897,32 +918,45 @@ public final class ForestBookmarks {
             }
 
             // No live state is touched until every recoverable root has been fully prepared.
-            return ForestManager.replaceTrees(prepared, selectedIndex, craftingMode);
+            return ForestManager.replaceTrees(prepared, preparedSelection, craftingMode);
         }
 
         private static TreeBookmark capture(String name) {
             List<RootSnapshot> roots = new ArrayList<>();
-            for (MaterialTree tree : ForestManager.getTrees()) {
-                RootSnapshot snapshot = RootSnapshot.capture(tree);
+            List<MaterialTree> trees = ForestManager.getTrees();
+            int selected = ForestManager.getSelectedIndex();
+            int capturedSelection = selected;
+            for (int i = 0; i < trees.size(); i++) {
+                RootSnapshot snapshot = RootSnapshot.capture(trees.get(i));
                 if (snapshot != null) {
+                    if (i == selected) {
+                        capturedSelection = roots.size();
+                    }
                     roots.add(snapshot);
                 }
             }
-            return new TreeBookmark(name, ForestManager.getSelectedIndex(), ForestManager.isCraftingMode(), roots);
+            return new TreeBookmark(name, capturedSelection, ForestManager.isCraftingMode(), roots);
         }
 
         private static TreeBookmark fromJson(JsonObject object) {
             String name = object.has("name") ? normalizeName(object.get("name").getAsString()) : "Recipe Forest";
             List<RootSnapshot> roots = new ArrayList<>();
-            for (JsonElement element : array(object, "roots")) {
+            JsonArray savedRoots = array(object, "roots");
+            int selected = intValue(object, "selected", 0);
+            int loadedSelection = selected;
+            for (int i = 0; i < savedRoots.size(); i++) {
+                JsonElement element = savedRoots.get(i);
                 if (element.isJsonObject()) {
                     RootSnapshot snapshot = RootSnapshot.fromJson(element.getAsJsonObject());
                     if (snapshot != null) {
+                        if (i == selected) {
+                            loadedSelection = roots.size();
+                        }
                         roots.add(snapshot);
                     }
                 }
             }
-            return new TreeBookmark(name, intValue(object, "selected", 0),
+            return new TreeBookmark(name, loadedSelection,
                 object.has("crafting") && object.get("crafting").getAsBoolean(), roots);
         }
 

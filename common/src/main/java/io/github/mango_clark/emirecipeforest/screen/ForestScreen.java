@@ -970,9 +970,8 @@ public class ForestScreen extends BoMScreen {
 			ForestManager.cancelPendingResolution();
 			return;
 		}
-		if (pendingScope != null) {
-			ForestManager.beginPendingResolution(hover.stack, pendingScope);
-		}
+		ForestManager.beginPendingResolution(hover.stack,
+			pendingScope == null ? ResolutionScope.SELECTED_ROOT : pendingScope);
 		RecipeScreen.resolve = hover.stack;
 		// The first init doesn't realize a resolution exists so we do it again. What
 		// could go wrong.

@@ -118,7 +118,22 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 """),
             Map.entry("net.minecraft.client.Minecraft", """
                 package net.minecraft.client;
-                public final class Minecraft { private static final Minecraft INSTANCE = new Minecraft(); public java.io.File gameDirectory = new java.io.File("."); public net.minecraft.client.player.LocalPlayer player; public static Minecraft getInstance() { return INSTANCE; } }
+                public final class Minecraft {
+                    private static final Minecraft INSTANCE = new Minecraft();
+                    private final Thread clientThread = Thread.currentThread();
+                    private final java.util.concurrent.BlockingQueue<Runnable> tasks =
+                        new java.util.concurrent.LinkedBlockingQueue<>();
+                    public java.io.File gameDirectory = new java.io.File(".");
+                    public net.minecraft.client.player.LocalPlayer player;
+                    public static Minecraft getInstance() { return INSTANCE; }
+                    public boolean isSameThread() { return Thread.currentThread() == clientThread; }
+                    public java.util.concurrent.CompletableFuture<Void> submit(Runnable task) {
+                        return java.util.concurrent.CompletableFuture.runAsync(task, tasks::add);
+                    }
+                    public Runnable awaitTask() throws InterruptedException {
+                        return tasks.poll(5, java.util.concurrent.TimeUnit.SECONDS);
+                    }
+                }
                 """),
             Map.entry("net.minecraft.client.player.LocalPlayer", """
                 package net.minecraft.client.player; public class LocalPlayer extends net.minecraft.world.entity.player.Player { public void displayClientMessage(net.minecraft.network.chat.Component message, boolean actionBar) {} }
@@ -281,7 +296,38 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 """),
             Map.entry("dev.emi.emi.bom.MaterialTree", """
                 package dev.emi.emi.bom;
-                public class MaterialTree { public MaterialNode goal; public TreeCost cost=new TreeCost(); public java.util.Map<dev.emi.emi.api.stack.EmiIngredient,dev.emi.emi.api.recipe.EmiRecipe> resolutions=new java.util.LinkedHashMap<>(); public long batches=1; public MaterialTree(dev.emi.emi.api.recipe.EmiRecipe recipe){goal=new MaterialNode(recipe.getOutputs().get(0));goal.defineRecipe(recipe);} public void addResolution(dev.emi.emi.api.stack.EmiIngredient ingredient,dev.emi.emi.api.recipe.EmiRecipe recipe){resolutions.put(ingredient,recipe);} public void recalculate(){} }
+                public class MaterialTree {
+                    public MaterialNode goal;
+                    public TreeCost cost=new TreeCost();
+                    public java.util.Map<dev.emi.emi.api.stack.EmiIngredient,dev.emi.emi.api.recipe.EmiRecipe> resolutions=new java.util.LinkedHashMap<>();
+                    public long batches=1;
+                    public MaterialTree(dev.emi.emi.api.recipe.EmiRecipe recipe) {
+                        goal = new MaterialNode(recipe.getOutputs().get(0));
+                        goal.defineRecipe(recipe);
+                    }
+                    public void addResolution(dev.emi.emi.api.stack.EmiIngredient ingredient, dev.emi.emi.api.recipe.EmiRecipe recipe) {
+                        resolutions.put(ingredient, recipe);
+                        if (ingredient.equals(goal.ingredient) && recipe != null) {
+                            goal.defineRecipe(recipe);
+                            goal.amount = ingredient.getAmount();
+                        }
+                        recalculate();
+                    }
+                    public void recalculate() {
+                        recalculate(goal, goal.recipe, new java.util.HashSet<>());
+                    }
+                    private void recalculate(MaterialNode node, dev.emi.emi.api.recipe.EmiRecipe recipe,
+                            java.util.Set<dev.emi.emi.api.recipe.EmiRecipe> active) {
+                        if (recipe == null || !active.add(recipe)) {
+                            return;
+                        }
+                        node.defineRecipe(recipe);
+                        for (MaterialNode child : node.children) {
+                            recalculate(child, resolutions.get(child.ingredient), active);
+                        }
+                        active.remove(recipe);
+                    }
+                }
                 """),
             Map.entry("dev.emi.emi.bom.BoM", """
                 package dev.emi.emi.bom; public final class BoM { public static MaterialTree tree; public static boolean craftingMode; public static void setGoal(dev.emi.emi.api.recipe.EmiRecipe recipe){tree=new MaterialTree(recipe);craftingMode=false;} }

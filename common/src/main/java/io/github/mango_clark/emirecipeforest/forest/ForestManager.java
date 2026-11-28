@@ -489,14 +489,49 @@ public final class ForestManager {
     public static void addResolution(EmiIngredient ingredient, EmiRecipe recipe, ResolutionScope scope) {
         Objects.requireNonNull(ingredient, "ingredient");
         Objects.requireNonNull(scope, "scope");
-        for (MaterialTree tree : TREES) {
-            if (scope == ResolutionScope.ALL_ROOTS
-                    || scope == ResolutionScope.SELECTED_ROOT && tree == getSelectedTree()
-                    || scope == ResolutionScope.MATCHING_ROOTS && containsIngredient(tree.goal, ingredient)) {
-                tree.addResolution(ingredient, recipe);
+        List<MaterialTree> candidates = new ArrayList<>(TREES);
+        try {
+            for (int i = 0; i < TREES.size(); i++) {
+                MaterialTree tree = TREES.get(i);
+                if (scope == ResolutionScope.ALL_ROOTS
+                        || scope == ResolutionScope.SELECTED_ROOT && tree == getSelectedTree()
+                        || scope == ResolutionScope.MATCHING_ROOTS && containsIngredient(tree.goal, ingredient)) {
+                    candidates.set(i, prepareResolution(tree, ingredient, recipe));
+                }
+            }
+            ForestCosts.validateAmounts(candidates, Map.of(), currentInventory());
+        } catch (ArithmeticException exception) {
+            reportAmountLimit();
+            return;
+        }
+        for (int i = 0; i < TREES.size(); i++) {
+            MaterialTree tree = TREES.get(i);
+            MaterialTree candidate = candidates.get(i);
+            if (tree != candidate) {
+                tree.goal = candidate.goal;
+                tree.resolutions.put(ingredient, recipe);
             }
         }
         synchronizeSelectedTree();
+    }
+
+    private static MaterialTree prepareResolution(MaterialTree tree, EmiIngredient ingredient, EmiRecipe recipe) {
+        MaterialNode goal = tree.goal;
+        MaterialTree candidate = new MaterialTree(goal.recipe);
+        // A replacement recipe can list the existing goal anywhere among its outputs.
+        candidate.goal = new MaterialNode(goal.ingredient);
+        candidate.goal.recipe = goal.recipe;
+        candidate.goal.amount = goal.amount;
+        candidate.goal.consumeChance = goal.consumeChance;
+        candidate.goal.state = goal.state;
+        candidate.goal.progress = goal.progress;
+        candidate.goal.neededBatches = goal.neededBatches;
+        candidate.goal.totalNeeded = goal.totalNeeded;
+        candidate.goal.remainderAmount = goal.remainderAmount;
+        candidate.batches = tree.batches;
+        candidate.resolutions.putAll(tree.resolutions);
+        candidate.addResolution(ingredient, recipe);
+        return candidate;
     }
 
     /**
