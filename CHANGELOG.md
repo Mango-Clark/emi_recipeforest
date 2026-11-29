@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Download manually published test builds for Minecraft 1.21.1 and 1.20.1 from GitHub Releases.
+
 ### Fixed
 
 - Saved bookmark and current forest root panels remain available without overlapping other EMI sidebars after recipe reloads while a container screen is open.
