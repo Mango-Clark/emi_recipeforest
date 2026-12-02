@@ -297,3 +297,20 @@ jobs:
             --draft=false \
             --title "$tag" \
             --notes-file release-notes.md
+
+      - name: Update latest Minecraft tags
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in "latest-1.21:$PRIMARY_SHA" "latest-1.20.1:$LEGACY_SHA"; do
+            tag="${target%%:*}"
+            target_sha="${target#*:}"
+            tag_ref="refs/tags/$tag"
+            remote_tag="$(git ls-remote --refs origin "$tag_ref")"
+            old_sha="${remote_tag%%$'\t'*}"
+            if [[ "$old_sha" == "$target_sha" ]]; then
+              echo "$tag already points to $target_sha"
+              continue
+            fi
+            git push "--force-with-lease=$tag_ref:$old_sha" origin "$target_sha:$tag_ref"
+          done
