@@ -4,6 +4,7 @@ import dev.emi.emi.api.recipe.EmiPlayerInventory;
 import dev.emi.emi.runtime.EmiFavorites;
 import dev.emi.emi.runtime.EmiFavorite;
 import dev.emi.emi.api.stack.EmiIngredient;
+import io.github.mango_clark.emirecipeforest.bookmark.BookmarkPreview;
 import io.github.mango_clark.emirecipeforest.screen.ForestSidebar.RootCard;
 import io.github.mango_clark.emirecipeforest.forest.ForestFavorites;
 import io.github.mango_clark.emirecipeforest.forest.ForestManager;
@@ -22,6 +23,11 @@ public abstract class EmiFavoritesMixin {
             "addFavoriteAt"}, at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private static EmiIngredient recipeForest$detachRootIdentity(EmiIngredient ingredient) {
         return ingredient instanceof RootCard root ? new EmiFavorite(root.getStack(), root.getRecipe()) : ingredient;
+    }
+
+    @Inject(method = "addFavoriteAt", at = @At("RETURN"))
+    private static void recipeForest$invalidateDraggedFavorites(EmiIngredient stack, int offset, CallbackInfo ci) {
+        BookmarkPreview.invalidateSearch();
     }
 
     @Inject(method = "updateSynthetic", at = @At("HEAD"), cancellable = true)

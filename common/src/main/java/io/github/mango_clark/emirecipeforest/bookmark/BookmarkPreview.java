@@ -20,7 +20,6 @@ public final class BookmarkPreview {
     private static final Map<String, List<EmiStack>> SEARCHES = new LinkedHashMap<>(16, 0.75f, true);
     private static final Map<List<RootSnapshot>, List<EmiStack>> FORESTS = new WeakHashMap<>();
     private static List<? extends EmiIngredient> source;
-    private static List<? extends EmiIngredient> sourceSnapshot = List.of();
     private static Set<EmiStack> bakedStacks;
 
     private BookmarkPreview() {
@@ -28,20 +27,27 @@ public final class BookmarkPreview {
 
     /** Clears search results when EMI rebuilds its search data. */
     public static void clear() {
-        SEARCHES.clear();
+        invalidateSearch();
         FORESTS.clear();
+    }
+
+    /** Clears searches after EMI repopulates a sidebar whose contents may have changed. */
+    public static void invalidateSearch() {
+        SEARCHES.clear();
         source = null;
-        sourceSnapshot = List.of();
         bakedStacks = null;
     }
 
     /** Returns matching stacks in EMI's current search source order. */
     public static List<EmiStack> search(String query) {
         List<? extends EmiIngredient> currentSource = EmiScreenManager.getSearchSource();
-        if (source != currentSource || !sourceSnapshot.equals(currentSource) || bakedStacks != EmiSearch.bakedStacks) {
-            clear();
+        if (currentSource == null) {
+            invalidateSearch();
+            return List.of();
+        }
+        if (source != currentSource || bakedStacks != EmiSearch.bakedStacks) {
+            invalidateSearch();
             source = currentSource;
-            sourceSnapshot = List.copyOf(currentSource);
             bakedStacks = EmiSearch.bakedStacks;
         }
         if (bakedStacks == null) {

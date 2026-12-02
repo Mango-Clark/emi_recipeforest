@@ -6,83 +6,28 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Supplier;
 
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.bom.MaterialTree;
-import dev.emi.emi.config.SidebarPages;
-import dev.emi.emi.config.SidebarSettings;
-import dev.emi.emi.config.SidebarSide;
 import dev.emi.emi.config.SidebarType;
 import dev.emi.emi.runtime.EmiFavorite;
-import dev.emi.emi.screen.EmiScreenManager.ScreenSpace;
-import dev.emi.emi.screen.EmiScreenManager.SidebarPanel;
 import dev.emi.emi.screen.tooltip.EmiTooltip;
-import dev.emi.emi.api.widget.Bounds;
-import io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks;
 import io.github.mango_clark.emirecipeforest.forest.ForestManager;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 
-/** Addon data displayed through EMI's native sidebar paging, rendering and hit testing. */
-public final class ForestSidebar extends SidebarPanel {
-    private final boolean roots;
-    private final Map<MaterialTree, RootCard> rootCards = new IdentityHashMap<>();
+/** Supplies live roots to EMI's sidebar. */
+public final class ForestSidebar {
+    private static final Map<MaterialTree, RootCard> rootCards = new IdentityHashMap<>();
 
-    /**
-     * @param roots whether this panel displays live roots instead of saved bookmarks
-     */
-    public ForestSidebar(boolean roots) {
-        super(SidebarSide.LEFT, new SidebarPages(
-                List.of(new SidebarPages.SidebarPage(SidebarType.EMPTY)), SidebarSettings.LEFT));
-        this.roots = roots;
+    private ForestSidebar() {
     }
 
-    /** @return whether this is the live-root panel */
-    public boolean isRoots() {
-        return roots;
+    public static SidebarType type() {
+        return SidebarType.fromName("recipeforest-roots");
     }
 
-    @Override
-    public boolean isSearch() {
-        return false;
-    }
-
-    @Override
-    public boolean supportsType(SidebarType type) {
-        return false;
-    }
-
-    @Override
-    public void setType(SidebarType type) {
-    }
-
-    @Override
-    public void cycleType(int amount) {
-    }
-
-    /** Detaches old batchers before EMI releases its screen-space claims. */
-    public void clearSpaces() {
-        space = null;
-        spaces = List.of();
-    }
-
-    /**
-     * @param x native grid left coordinate
-     * @param y native grid top coordinate
-     * @param columns native grid column count
-     * @param rows native grid row count
-     * @param rtl native horizontal ordering
-     * @param exclusion native screen exclusions
-     */
-    public void populate(int x, int y, int columns, int rows, boolean rtl, List<Bounds> exclusion) {
-        setSpaces(new CardSpace(x, y, columns, rows, rtl, exclusion, this::cards), List.of());
-    }
-
-    private List<? extends EmiIngredient> cards() {
-        if (!roots) {
-            return ForestBookmarks.cards();
-        }
+    public static List<? extends EmiIngredient> rootCards() {
         List<MaterialTree> trees = ForestManager.getTrees();
         Set<MaterialTree> liveTrees = Collections.newSetFromMap(new IdentityHashMap<>(trees.size()));
         liveTrees.addAll(trees);
@@ -97,21 +42,6 @@ public final class ForestSidebar extends SidebarPanel {
             cards.add(card);
         }
         return cards;
-    }
-
-    private static final class CardSpace extends ScreenSpace {
-        private final Supplier<List<? extends EmiIngredient>> cards;
-
-        private CardSpace(int x, int y, int columns, int rows, boolean rtl, List<Bounds> exclusion,
-                Supplier<List<? extends EmiIngredient>> cards) {
-            super(x, y, columns, rows, rtl, exclusion, () -> SidebarType.EMPTY, false);
-            this.cards = cards;
-        }
-
-        @Override
-        public List<? extends EmiIngredient> getStacks() {
-            return cards.get();
-        }
     }
 
     /** A native recipe favorite retaining the identity of a live forest root. */

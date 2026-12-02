@@ -124,5 +124,7 @@
   "tooltip.emi_recipeforest.bookmark.delete": "§7EMI 즐겨찾기 키로 삭제§r",
   "tooltip.emi_recipeforest.bookmark.rename": "§6[Shift + 우클릭]§r 북마크 이름 변경",
   "message.emi_recipeforest.bookmark.invalid": "현재 월드에서 이 북마크를 복원할 수 없습니다",
-  "message.emi_recipeforest.amount_limit": "제작법 숲의 수량이 너무 커서 계산할 수 없습니다. 변경을 적용하지 않았습니다."
+  "message.emi_recipeforest.amount_limit": "제작법 숲의 수량이 너무 커서 계산할 수 없습니다. 변경을 적용하지 않았습니다.",
+  "emi.sidebar.type.recipeforest_roots": "현재 제작법 숲의 루트",
+  "emi.sidebar.type.recipeforest_roots.description": "현재 제작법 숲의 루트를 표시합니다"
 }

@@ -14,7 +14,6 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.bom.BoM;
 import dev.emi.emi.bom.MaterialNode;
 import dev.emi.emi.bom.MaterialTree;
-import dev.emi.emi.config.SidebarType;
 import dev.emi.emi.screen.EmiScreenManager;
 import io.github.mango_clark.emirecipeforest.Constants;
 import io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks;
@@ -588,7 +587,7 @@ public final class ForestManager {
     private static void synchronizeSelectedTree() {
         BoM.tree = getSelectedTree();
         BoM.craftingMode = craftingMode;
-        EmiScreenManager.repopulatePanels(SidebarType.EMPTY);
+        EmiScreenManager.repopulatePanels(io.github.mango_clark.emirecipeforest.screen.ForestSidebar.type());
     }
 
     private static boolean containsIngredient(MaterialNode node, EmiIngredient ingredient) {

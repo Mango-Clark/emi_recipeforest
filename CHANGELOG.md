@@ -13,7 +13,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Saved bookmark and current forest root panels remain available without overlapping other EMI sidebars after recipe reloads while a container screen is open.
 - Matching output and consumption probabilities cancel exactly, preserving partial crafting progress and valid batch counts at the long limit.
 - Forest node labels and quantity icons use the same exact probability calculations as material costs, avoiding display failures for valid large batches.
 - Forest batch changes and bookmark restoration reject quantities outside the calculation range while preserving the previous forest. Material costs, chance quantities, and recipe rounding retain precision for large counts.
@@ -35,10 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Saved searches and forests show a representative item, a type icon, and an item preview.
 - Saved searches and forests appear alongside EMI favorites and share their ordering and favorite binding.
+- Current forest roots can be added as an EMI sidebar page.
 - Detailed Recipe Forest settings now use an indented connector to distinguish their subgroup in EMI Config.
-- Saved searches and Recipe Forest snapshots now share one persistent card order, preserving existing bookmarks when upgrading.
 - Saved bookmark tooltips explain restoration behavior and controls in English and Korean, using EMI's native multiline tooltips.
-- Saved bookmarks and current forest roots have separate EMI sidebar panels with native paging and drag reordering. The forest-add key removes hovered roots; saved bookmark order survives restarts.
 - Forest sidebar interactions respect EMI's hidden and resource-reload states.
 
 ## [0.1.0] - 2026-08-23

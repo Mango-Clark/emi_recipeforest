@@ -477,7 +477,10 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 }
                 """),
             Map.entry("dev.emi.emi.config.SidebarType", """
-                package dev.emi.emi.config; public enum SidebarType { EMPTY, FAVORITES }
+                package dev.emi.emi.config; public enum SidebarType {
+                    EMPTY, FAVORITES, RECIPEFOREST_ROOTS;
+                    public static SidebarType fromName(String name) { return RECIPEFOREST_ROOTS; }
+                }
                 """),
             Map.entry("org.slf4j.Logger", """
                 package org.slf4j; public interface Logger { default void warn(String message,Object arg){} default void warn(String message,Throwable error){} default void error(String message,Object first,Object second){} default void error(String message,Throwable error){} }
