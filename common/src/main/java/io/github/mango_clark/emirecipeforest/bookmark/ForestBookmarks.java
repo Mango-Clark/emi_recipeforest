@@ -617,7 +617,7 @@ public final class ForestBookmarks {
         } catch (IOException exception) {
             Constants.LOG.error("Could not save RecipeForest bookmarks to {}", target, exception);
         }
-        EmiScreenManager.repopulatePanels(SidebarType.EMPTY);
+        EmiScreenManager.repopulatePanels(SidebarType.FAVORITES);
     }
 
 
