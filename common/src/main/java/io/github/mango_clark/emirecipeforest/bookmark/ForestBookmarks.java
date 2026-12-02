@@ -58,6 +58,7 @@ public final class ForestBookmarks {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final List<EmiIngredient> CARDS = new ArrayList<>();
     private static boolean migrated;
+    private static JsonObject preservedLegacyRoot;
     private static int rootGridColumns = 8;
     private static int rootGridRows = 2;
     private static int listLength = DEFAULT_LIST_LENGTH;
@@ -508,6 +509,7 @@ public final class ForestBookmarks {
     private static void loadFromDisk() {
         CARDS.clear();
         migrated = false;
+        preservedLegacyRoot = null;
         rootGridColumns = 8;
         rootGridRows = 2;
         listLength = DEFAULT_LIST_LENGTH;
@@ -547,6 +549,9 @@ public final class ForestBookmarks {
                         && !validLegacyKeyCode(settings);
                 boxEnabled = booleanValue(settings, "boxEnabled", true);
                 stacksPerBox = clamp(intValue(settings, "stacksPerBox", 27), 1, 256);
+            }
+            if (preserveMalformedLegacyBindings) {
+                preservedLegacyRoot = root;
             }
             migrated = booleanValue(root, "favoritesMigrated", false);
             if (schema == SCHEMA_VERSION) {
@@ -604,6 +609,11 @@ public final class ForestBookmarks {
         }
         root.add("bookmarks", bookmarks);
 
+        writeRoot(root);
+        EmiScreenManager.repopulatePanels(SidebarType.FAVORITES);
+    }
+
+    private static void writeRoot(JsonObject root) {
         Path target = path();
         Path temporary = target.resolveSibling(target.getFileName() + ".tmp");
         try {
@@ -617,9 +627,7 @@ public final class ForestBookmarks {
         } catch (IOException exception) {
             Constants.LOG.error("Could not save RecipeForest bookmarks to {}", target, exception);
         }
-        EmiScreenManager.repopulatePanels(SidebarType.FAVORITES);
     }
-
 
     public static EmiIngredient bookmark(EmiIngredient ingredient) {
         if (ingredient instanceof EmiFavorite favorite) ingredient = favorite.getStack();
@@ -700,7 +708,12 @@ public final class ForestBookmarks {
                 if (!found) return;
             }
             migrated = true;
-            save();
+            if (preservedLegacyRoot != null) {
+                preservedLegacyRoot.addProperty("favoritesMigrated", true);
+                writeRoot(preservedLegacyRoot);
+            } else {
+                save();
+            }
         } catch (Exception exception) {
             Constants.LOG.error("Could not verify migrated RecipeForest favorites", exception);
         }
