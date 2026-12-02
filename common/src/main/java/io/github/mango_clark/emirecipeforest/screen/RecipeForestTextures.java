@@ -22,9 +22,8 @@ public final class RecipeForestTextures {
     public static final int STACK_ICON_U = 32;
     public static final int ITEM_ICON_U = 48;
 
-    /** Temporary green and lime markers reserved for saved bookmark cards. */
-    public static final EmiTexture SAVED_SEARCH_ICON = new EmiTexture(WIDGETS, 64, 0, ICON_SIZE, ICON_SIZE);
-    public static final EmiTexture SAVED_FOREST_ICON = new EmiTexture(WIDGETS, 80, 0, ICON_SIZE, ICON_SIZE);
+    public static final EmiTexture SAVED_SEARCH_ICON = new EmiTexture(WIDGETS, 224, 0, ICON_SIZE, ICON_SIZE);
+    public static final EmiTexture SAVED_FOREST_ICON = new EmiTexture(WIDGETS, 240, 0, ICON_SIZE, ICON_SIZE);
 
     private RecipeForestTextures() {
     }

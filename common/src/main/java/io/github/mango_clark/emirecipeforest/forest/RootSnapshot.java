@@ -120,6 +120,19 @@ public final class RootSnapshot {
         return recipeId;
     }
 
+    /** Returns the saved goal output without rebuilding the material tree. */
+    public EmiStack previewOutput() {
+        EmiRecipe recipe = EmiApi.getRecipeManager().getRecipe(EmiPort.id(recipeId));
+        if (recipe == null || !recipe.supportsRecipeTree() || recipe.getOutputs().isEmpty()) {
+            return EmiStack.EMPTY;
+        }
+        if (goal == null) {
+            return recipe.getOutputs().getFirst();
+        }
+        EmiIngredient savedGoal = EmiIngredientSerializer.getDeserialized(goal.deepCopy());
+        return recipe.getOutputs().stream().filter(savedGoal::equals).findFirst().orElse(EmiStack.EMPTY);
+    }
+
     /** Rebuilds this root, or returns null when its recipe is missing or unsupported. */
     public MaterialTree restore() {
         EmiRecipe recipe = EmiApi.getRecipeManager().getRecipe(EmiPort.id(recipeId));

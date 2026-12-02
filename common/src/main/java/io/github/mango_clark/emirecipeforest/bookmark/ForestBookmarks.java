@@ -25,6 +25,8 @@ import com.google.gson.JsonObject;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.config.SidebarType;
 import dev.emi.emi.screen.tooltip.EmiTooltip;
+import dev.emi.emi.screen.tooltip.TagTooltipComponent;
+import dev.emi.emi.api.render.EmiTexture;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.bom.MaterialTree;
 import dev.emi.emi.screen.EmiScreenManager;
@@ -874,6 +876,23 @@ public final class ForestBookmarks {
         return Math.max(minimum, Math.min(maximum, value));
     }
 
+    private static void renderPreview(GuiGraphics draw, int x, int y, float delta, int flags,
+            List<EmiStack> stacks, EmiTexture badge) {
+        if ((flags & EmiIngredient.RENDER_ICON) == 0) {
+            return;
+        }
+        if (stacks.isEmpty()) {
+            badge.render(draw, x, y, delta);
+            return;
+        }
+        stacks.getFirst().render(draw, x, y, delta, flags);
+        draw.pose().pushPose();
+        draw.pose().translate(x + 8, y + 8, 200);
+        draw.pose().scale(0.5f, 0.5f, 1);
+        badge.render(draw, 0, 0, delta);
+        draw.pose().popPose();
+    }
+
     /** EMI ingredient card that restores a saved search query. */
     public static final class SearchBookmark implements EmiIngredient {
         private static final EmiStack ICON = EmiStack.of(Items.COMPASS);
@@ -926,9 +945,8 @@ public final class ForestBookmarks {
 
         @Override
         public void render(GuiGraphics draw, int x, int y, float delta, int flags) {
-            if ((flags & RENDER_ICON) != 0) {
-                RecipeForestTextures.SAVED_SEARCH_ICON.render(draw, x, y, delta);
-            }
+            renderPreview(draw, x, y, delta, flags, BookmarkPreview.search(query),
+                    RecipeForestTextures.SAVED_SEARCH_ICON);
         }
 
         @Override
@@ -936,6 +954,10 @@ public final class ForestBookmarks {
             List<ClientTooltipComponent> tooltip = new ArrayList<>(
                     EmiTooltip.splitTranslate("tooltip.emi_recipeforest.bookmark.search", query));
             tooltip.addAll(EmiTooltip.splitTranslate("tooltip.emi_recipeforest.bookmark.search.description"));
+            List<EmiStack> preview = BookmarkPreview.search(query);
+            if (!preview.isEmpty()) {
+                tooltip.add(new TagTooltipComponent(preview));
+            }
             tooltip.addAll(EmiTooltip.splitTranslate("tooltip.emi_recipeforest.bookmark.search.apply"));
             tooltip.addAll(EmiTooltip.splitTranslate("tooltip.emi_recipeforest.bookmark.delete"));
             tooltip.addAll(EmiTooltip.splitTranslate("tooltip.emi_recipeforest.bookmark.reorder"));
@@ -1085,9 +1107,8 @@ public final class ForestBookmarks {
 
         @Override
         public void render(GuiGraphics draw, int x, int y, float delta, int flags) {
-            if ((flags & RENDER_ICON) != 0) {
-                RecipeForestTextures.SAVED_FOREST_ICON.render(draw, x, y, delta);
-            }
+            renderPreview(draw, x, y, delta, flags, BookmarkPreview.forest(roots),
+                    RecipeForestTextures.SAVED_FOREST_ICON);
         }
 
         @Override
@@ -1095,6 +1116,10 @@ public final class ForestBookmarks {
             List<ClientTooltipComponent> tooltip = new ArrayList<>(
                     EmiTooltip.splitTranslate("tooltip.emi_recipeforest.bookmark.tree", name, roots.size()));
             tooltip.addAll(EmiTooltip.splitTranslate("tooltip.emi_recipeforest.bookmark.tree.description"));
+            List<EmiStack> preview = BookmarkPreview.forest(roots);
+            if (!preview.isEmpty()) {
+                tooltip.add(new TagTooltipComponent(preview));
+            }
             tooltip.addAll(EmiTooltip.splitTranslate("tooltip.emi_recipeforest.bookmark.tree.apply"));
             tooltip.addAll(EmiTooltip.splitTranslate("tooltip.emi_recipeforest.bookmark.delete"));
             tooltip.addAll(EmiTooltip.splitTranslate("tooltip.emi_recipeforest.bookmark.rename"));
