@@ -162,15 +162,15 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 """),
             Map.entry("com.google.gson.JsonPrimitive", """
                 package com.google.gson;
-                public final class JsonPrimitive extends JsonElement { private final String value; public JsonPrimitive(Object value){this.value=String.valueOf(value);} public String getAsString(){return value;} }
+                public final class JsonPrimitive extends JsonElement { private final String value; public JsonPrimitive(Object value){this.value=String.valueOf(value);} public String getAsString(){return value;} public String toString(){return value;} }
                 """),
             Map.entry("com.google.gson.JsonArray", """
                 package com.google.gson;
-                public final class JsonArray extends JsonElement implements Iterable<JsonElement> { private final java.util.List<JsonElement> values=new java.util.ArrayList<>(); public void add(JsonElement value){values.add(value);} public void add(String value){add(new JsonPrimitive(value));} public int size(){return values.size();} public JsonElement get(int i){return values.get(i);} public java.util.Iterator<JsonElement> iterator(){return values.iterator();} }
+                public final class JsonArray extends JsonElement implements Iterable<JsonElement> { private final java.util.List<JsonElement> values=new java.util.ArrayList<>(); public void add(JsonElement value){values.add(value);} public void add(String value){add(new JsonPrimitive(value));} public int size(){return values.size();} public JsonElement get(int i){return values.get(i);} public java.util.Iterator<JsonElement> iterator(){return values.iterator();} public String toString(){return values.toString();} }
                 """),
             Map.entry("com.google.gson.JsonObject", """
                 package com.google.gson;
-                public final class JsonObject extends JsonElement { private final java.util.Map<String,JsonElement> values=new java.util.LinkedHashMap<>(); public void add(String key,JsonElement value){values.put(key,value);} public void addProperty(String key,String value){add(key,new JsonPrimitive(value));} public void addProperty(String key,Number value){add(key,new JsonPrimitive(value));} public void addProperty(String key,Boolean value){add(key,new JsonPrimitive(value));} public boolean has(String key){return values.containsKey(key);} public JsonElement get(String key){return values.get(key);} public JsonObject getAsJsonObject(String key){return (JsonObject)get(key);} public JsonArray getAsJsonArray(String key){return (JsonArray)get(key);} public java.util.Set<String> keySet(){return values.keySet();} }
+                public final class JsonObject extends JsonElement { private final java.util.Map<String,JsonElement> values=new java.util.LinkedHashMap<>(); public void add(String key,JsonElement value){values.put(key,value);} public void addProperty(String key,String value){add(key,new JsonPrimitive(value));} public void addProperty(String key,Number value){add(key,new JsonPrimitive(value));} public void addProperty(String key,Boolean value){add(key,new JsonPrimitive(value));} public boolean has(String key){return values.containsKey(key);} public JsonElement get(String key){return values.get(key);} public JsonObject getAsJsonObject(String key){return (JsonObject)get(key);} public JsonArray getAsJsonArray(String key){return (JsonArray)get(key);} public java.util.Set<String> keySet(){return values.keySet();} public String toString(){return values.toString();} }
                 """),
             Map.entry("com.google.gson.Gson", """
                 package com.google.gson;
@@ -273,10 +273,44 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                     }
                 }
                 """),
+            Map.entry("dev.emi.emi.api.EmiInitRegistry", """
+                package dev.emi.emi.api;
+                public interface EmiInitRegistry {
+                    <T extends dev.emi.emi.api.stack.EmiIngredient> void addIngredientSerializer(
+                        Class<T> type, dev.emi.emi.api.stack.serializer.EmiIngredientSerializer<T> serializer);
+                }
+                """),
+            Map.entry("dev.emi.emi.runtime.EmiPersistentData", """
+                package dev.emi.emi.runtime;
+                public final class EmiPersistentData {
+                    public static final java.io.File FILE = new java.io.File(System.getProperty("java.io.tmpdir"), "rf-emi-test.json");
+                    public static boolean fail;
+                    public static void save() {
+                        if (fail) return;
+                        try {
+                            var root = new com.google.gson.JsonObject();
+                            var array = new com.google.gson.JsonArray();
+                            for (var favorite : EmiFavorites.favorites) {
+                                var item = favorite.getStack();
+                                var cls = item.getClass();
+                                var id = cls.getDeclaredField("id"); id.setAccessible(true);
+                                var stack = new com.google.gson.JsonObject();
+                                stack.addProperty("id", (String)id.get(item));
+                                var entry = new com.google.gson.JsonObject();
+                                entry.add("stack", stack);
+                                array.add(entry);
+                            }
+                            root.add("favorites", array);
+                            java.nio.file.Files.writeString(FILE.toPath(), new com.google.gson.Gson().toJson(root));
+                        } catch (Exception e) { throw new RuntimeException(e); }
+                    }
+                }
+                """),
             Map.entry("dev.emi.emi.runtime.EmiFavorites", """
                 package dev.emi.emi.runtime;
                 public final class EmiFavorites {
                     public static java.util.List<EmiFavorite.Synthetic> syntheticFavorites=new java.util.ArrayList<>();
+                    public static java.util.List<EmiFavorite> favorites=new java.util.ArrayList<>();
                     // EMI 1.1.24 countRecipes traversal and accumulation, using the real fastutil maps.
                     public static void countRecipes(it.unimi.dsi.fastutil.objects.Object2LongMap<dev.emi.emi.api.recipe.EmiRecipe> batches,
                             it.unimi.dsi.fastutil.objects.Object2LongMap<dev.emi.emi.api.recipe.EmiRecipe> amounts,dev.emi.emi.bom.MaterialNode node){
@@ -443,10 +477,10 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 }
                 """),
             Map.entry("dev.emi.emi.config.SidebarType", """
-                package dev.emi.emi.config; public enum SidebarType { EMPTY }
+                package dev.emi.emi.config; public enum SidebarType { EMPTY, FAVORITES }
                 """),
             Map.entry("org.slf4j.Logger", """
-                package org.slf4j; public interface Logger { default void warn(String message,Object arg){} default void warn(String message,Throwable error){} default void error(String message,Object first,Object second){} }
+                package org.slf4j; public interface Logger { default void warn(String message,Object arg){} default void warn(String message,Throwable error){} default void error(String message,Object first,Object second){} default void error(String message,Throwable error){} }
                 """),
             Map.entry("io.github.mango_clark.emirecipeforest.Constants", """
                 package io.github.mango_clark.emirecipeforest; public final class Constants { public static final org.slf4j.Logger LOG=new org.slf4j.Logger(){}; }

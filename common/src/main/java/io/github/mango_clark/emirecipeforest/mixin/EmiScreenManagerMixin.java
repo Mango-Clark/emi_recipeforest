@@ -68,10 +68,10 @@ public abstract class EmiScreenManagerMixin {
 
     @Inject(method = "<clinit>", at = @At("TAIL"))
     private static void recipeForest$replaceTreeButtonCallback(CallbackInfo ci) {
-        recipeForest$saved = new ForestSidebar(false);
+
         recipeForest$roots = new ForestSidebar(true);
         panels = new ArrayList<>(panels);
-        panels.add(recipeForest$saved);
+
         panels.add(recipeForest$roots);
         EmiScreenManager.tree = new RecipeForestTreeButton(0, 0, button -> {
             if (ForestManager.isEmpty()) {
@@ -85,7 +85,7 @@ public abstract class EmiScreenManagerMixin {
     @Inject(method = "recalculate", at = @At(value = "INVOKE",
             target = "Ldev/emi/emi/screen/StackBatcher$ClaimedCollection;unclaimAll()V"))
     private static void recipeForest$detachOldSpaces(CallbackInfo ci) {
-        recipeForest$saved.clearSpaces();
+
         recipeForest$roots.clearSpaces();
     }
 
@@ -110,7 +110,7 @@ public abstract class EmiScreenManagerMixin {
         int padding = host.theme.verticalPadding;
         int rows = main.th >= 14 ? 2 : 1;
         int height = 18 + rows * 18 + padding * 2 + 3;
-        int reservedRows = (height * 2 + 17) / 18;
+        int reservedRows = (height + 17) / 18;
         if (main.th < reservedRows + 2) {
             return;
         }
@@ -129,8 +129,8 @@ public abstract class EmiScreenManagerMixin {
         host.setSpaces(shortened, subspaces);
         ScreenSpace end = host.getSpaces().get(host.getSpaces().size() - 1);
         int top = end.ty + end.th * 18 + padding * 2 + 3 + 18;
-        recipeForest$positionPanel(recipeForest$saved, main, top, rows, host.theme, exclusion);
-        recipeForest$positionPanel(recipeForest$roots, main, top + height, rows, host.theme, exclusion);
+
+        recipeForest$positionPanel(recipeForest$roots, main, top, rows, host.theme, exclusion);
     }
 
     @Unique
@@ -197,6 +197,12 @@ public abstract class EmiScreenManagerMixin {
     @Inject(method = "stackInteraction", at = @At("HEAD"), cancellable = true)
     private static void recipeForest$handleViewStackForest(EmiStackInteraction hovered,
             Function<EmiBind, Boolean> input, CallbackInfoReturnable<Boolean> cir) {
+        if (ForestBookmarks.bookmark(hovered.getStack()) != null) {
+            if (!input.apply(EmiConfig.favorite)) {
+                cir.setReturnValue(true);
+            }
+            return;
+        }
         if (!input.apply(EmiConfig.viewStackTree)) {
             return;
         }
@@ -244,6 +250,23 @@ public abstract class EmiScreenManagerMixin {
             CallbackInfoReturnable<Boolean> cir) {
         EmiIngredient card = EmiScreenManager.pressedStack;
         EmiIngredient dragged = EmiScreenManager.draggedStack;
+        EmiIngredient bookmark = ForestBookmarks.bookmark(card);
+        if (bookmark != null) {
+            if (!dragged.isEmpty() || EmiConfig.favorite.matchesMouse(button)) return;
+            if (EmiScreenManager.getHoveredStack((int) mouseX, (int) mouseY, true).getStack() != card) return;
+            if (button == 1 && EmiInput.isShiftDown() && bookmark instanceof TreeBookmark tree) {
+                BookmarkNameScreen.openForRename(tree);
+            } else if (button == 0) {
+                boolean applied = ForestBookmarks.apply(bookmark);
+                if (bookmark instanceof TreeBookmark) {
+                    if (applied) ForestScreen.open();
+                    else if (Minecraft.getInstance().player != null) Minecraft.getInstance().player.displayClientMessage(Component.translatable("message.emi_recipeforest.bookmark.invalid"), false);
+                }
+            } else return;
+            recipeForest$clearDragState();
+            cir.setReturnValue(true);
+            return;
+        }
         if (!recipeForest$isOwnedCard(card)) {
             if (recipeForest$isOwnedCard(dragged)) {
                 recipeForest$clearDragState();

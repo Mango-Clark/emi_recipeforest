@@ -9,6 +9,11 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
+import dev.emi.emi.runtime.EmiFavorite;
+import dev.emi.emi.runtime.EmiFavorites;
+import dev.emi.emi.runtime.EmiPersistentData;
+import dev.emi.emi.api.stack.serializer.EmiIngredientSerializer;
 import java.util.function.Consumer;
 
 import com.google.gson.Gson;
@@ -50,6 +55,7 @@ public final class ForestBookmarks {
     public static final int DEFAULT_FOREST_KEY_CODE = 70;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final List<EmiIngredient> CARDS = new ArrayList<>();
+    private static boolean migrated;
     private static int rootGridColumns = 8;
     private static int rootGridRows = 2;
     private static int listLength = DEFAULT_LIST_LENGTH;
@@ -129,14 +135,14 @@ public final class ForestBookmarks {
      * @return immutable search bookmark list
      */
     public static List<SearchBookmark> searches() {
-        return CARDS.stream().filter(SearchBookmark.class::isInstance).map(SearchBookmark.class::cast).toList();
+        return EmiFavorites.favorites.stream().map(EmiFavorite::getStack).filter(SearchBookmark.class::isInstance).map(SearchBookmark.class::cast).toList();
     }
 
     /** Returns persisted tree cards.
      * @return immutable tree bookmark list
      */
     public static List<TreeBookmark> trees() {
-        return CARDS.stream().filter(TreeBookmark.class::isInstance).map(TreeBookmark.class::cast).toList();
+        return EmiFavorites.favorites.stream().map(EmiFavorite::getStack).filter(TreeBookmark.class::isInstance).map(TreeBookmark.class::cast).toList();
     }
 
     /** Returns the root-grid width.
@@ -372,8 +378,9 @@ public final class ForestBookmarks {
             }
         }
         SearchBookmark bookmark = new SearchBookmark(normalized);
-        CARDS.add(bookmark);
-        save();
+        EmiFavorites.favorites.add(new EmiFavorite(bookmark, null));
+        EmiPersistentData.save();
+        EmiScreenManager.repopulatePanels(SidebarType.FAVORITES);
         return bookmark;
     }
 
@@ -388,8 +395,9 @@ public final class ForestBookmarks {
         if (bookmark.roots.isEmpty()) {
             return null;
         }
-        CARDS.add(bookmark);
-        save();
+        EmiFavorites.favorites.add(new EmiFavorite(bookmark, null));
+        EmiPersistentData.save();
+        EmiScreenManager.repopulatePanels(SidebarType.FAVORITES);
         return bookmark;
     }
 
@@ -456,11 +464,11 @@ public final class ForestBookmarks {
      * @return whether the bookmark is still owned
      */
     public static boolean rename(TreeBookmark bookmark, String name) {
-        if (!CARDS.contains(bookmark)) {
+        if (EmiFavorites.favorites.stream().noneMatch(f -> f.getStack() == bookmark)) {
             return false;
         }
         bookmark.name = normalizeName(name);
-        save();
+        EmiPersistentData.save();
         return true;
     }
 
@@ -491,11 +499,13 @@ public final class ForestBookmarks {
 
     private static void loadOnClientThread() {
         loadFromDisk();
+        migrate();
         ForestBind.INSTANCE.reloadFromBookmarks();
     }
 
     private static void loadFromDisk() {
         CARDS.clear();
+        migrated = false;
         rootGridColumns = 8;
         rootGridRows = 2;
         listLength = DEFAULT_LIST_LENGTH;
@@ -536,6 +546,7 @@ public final class ForestBookmarks {
                 boxEnabled = booleanValue(settings, "boxEnabled", true);
                 stacksPerBox = clamp(intValue(settings, "stacksPerBox", 27), 1, 256);
             }
+            migrated = booleanValue(root, "favoritesMigrated", false);
             if (schema == SCHEMA_VERSION) {
                 loadOrderedBookmarks(array(root, "bookmarks"));
             } else {
@@ -553,6 +564,7 @@ public final class ForestBookmarks {
     public static void save() {
         JsonObject root = new JsonObject();
         root.addProperty("schema", SCHEMA_VERSION);
+        root.addProperty("favoritesMigrated", migrated);
         JsonObject settings = new JsonObject();
         settings.addProperty("rootGridColumns", rootGridColumns);
         settings.addProperty("rootGridRows", rootGridRows);
@@ -604,6 +616,92 @@ public final class ForestBookmarks {
             Constants.LOG.error("Could not save RecipeForest bookmarks to {}", target, exception);
         }
         EmiScreenManager.repopulatePanels(SidebarType.EMPTY);
+    }
+
+
+    public static EmiIngredient bookmark(EmiIngredient ingredient) {
+        if (ingredient instanceof EmiFavorite favorite) ingredient = favorite.getStack();
+        return ingredient instanceof SearchBookmark || ingredient instanceof TreeBookmark ? ingredient : null;
+    }
+
+    public static String bookmarkId(EmiIngredient ingredient) {
+        EmiIngredient item = bookmark(ingredient);
+        if (item instanceof SearchBookmark search) return search.id;
+        if (item instanceof TreeBookmark tree) return tree.id;
+        return null;
+    }
+
+    public static void registerSerializers(dev.emi.emi.api.EmiInitRegistry registry) {
+        registry.addIngredientSerializer(SearchBookmark.class, new EmiIngredientSerializer<SearchBookmark>() {
+            public String getType() { return "emi_recipeforest:search"; }
+            public EmiIngredient deserialize(JsonElement element) {
+                JsonObject object = element.getAsJsonObject();
+                SearchBookmark item = new SearchBookmark(object.get("query").getAsString());
+                item.id = object.get("id").getAsString();
+                return item;
+            }
+            public JsonElement serialize(SearchBookmark item) {
+                JsonObject object = new JsonObject();
+                object.addProperty("type", getType());
+                object.addProperty("id", item.id);
+                object.addProperty("query", item.query);
+                return object;
+            }
+        });
+        registry.addIngredientSerializer(TreeBookmark.class, new EmiIngredientSerializer<TreeBookmark>() {
+            public String getType() { return "emi_recipeforest:forest"; }
+            public EmiIngredient deserialize(JsonElement element) {
+                JsonObject object = element.getAsJsonObject();
+                TreeBookmark item = TreeBookmark.fromJson(object);
+                item.id = object.get("id").getAsString();
+                return item;
+            }
+            public JsonElement serialize(TreeBookmark item) {
+                JsonObject object = item.toJson();
+                object.addProperty("type", getType());
+                object.addProperty("id", item.id);
+                return object;
+            }
+        });
+    }
+
+    private static void migrate() {
+        if (migrated || CARDS.isEmpty()) return;
+        for (int i = 0; i < CARDS.size(); i++) {
+            EmiIngredient card = CARDS.get(i);
+            String payload = card instanceof SearchBookmark search ? "search:" + search.query
+                    : "forest:" + ((TreeBookmark) card).toJson().toString();
+            String id = UUID.nameUUIDFromBytes(("recipeforest-migration:" + i + ":" + payload)
+                    .getBytes(StandardCharsets.UTF_8)).toString();
+            if (card instanceof SearchBookmark search) search.id = id;
+            if (card instanceof TreeBookmark tree) tree.id = id;
+            if (EmiFavorites.favorites.stream().noneMatch(f -> id.equals(bookmarkId(f)))) {
+                EmiFavorites.favorites.add(new EmiFavorite(card, null));
+            }
+        }
+        EmiPersistentData.save();
+        try {
+            JsonObject root = GSON.fromJson(Files.readString(EmiPersistentData.FILE.toPath()), JsonObject.class);
+            JsonArray favorites = array(root, "favorites");
+            for (EmiIngredient card : CARDS) {
+                String id = bookmarkId(card);
+                boolean found = false;
+                for (JsonElement favorite : favorites) {
+                    if (favorite.isJsonObject() && favorite.getAsJsonObject().has("stack")) {
+                        JsonElement stack = favorite.getAsJsonObject().get("stack");
+                        if (stack.isJsonObject() && id.equals(stringValue(stack.getAsJsonObject(), "id", ""))) {
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+                if (!found) return;
+            }
+            migrated = true;
+            save();
+        } catch (Exception exception) {
+            Constants.LOG.error("Could not verify migrated RecipeForest favorites", exception);
+        }
     }
 
     private static Path path() {
@@ -663,7 +761,7 @@ public final class ForestBookmarks {
                 return;
             }
             String query = normalize(element.getAsString());
-            if (!query.isEmpty() && searches().stream().noneMatch(bookmark -> bookmark.query.equals(query))) {
+            if (!query.isEmpty() && CARDS.stream().noneMatch(card -> card instanceof SearchBookmark search && search.query.equals(query))) {
                 CARDS.add(new SearchBookmark(query));
             }
         } catch (RuntimeException exception) {
@@ -779,6 +877,7 @@ public final class ForestBookmarks {
     /** EMI ingredient card that restores a saved search query. */
     public static final class SearchBookmark implements EmiIngredient {
         private static final EmiStack ICON = EmiStack.of(Items.COMPASS);
+        private String id = UUID.randomUUID().toString();
         private final String query;
 
         private SearchBookmark(String query) {
@@ -847,6 +946,7 @@ public final class ForestBookmarks {
     /** EMI ingredient card containing a reload-safe serialized forest snapshot. */
     public static final class TreeBookmark implements EmiIngredient {
         private static final EmiStack ICON = EmiStack.of(Items.OAK_SAPLING);
+        private String id = UUID.randomUUID().toString();
         private String name;
         private final int selectedIndex;
         private final boolean craftingMode;

@@ -14,6 +14,7 @@
   "icon": "icon.png",
   "environment": "client",
   "entrypoints": {
+    "emi": ["io.github.mango_clark.emirecipeforest.RecipeForestPlugin"],
     "client": [
       "io.github.mango_clark.emirecipeforest.EmiRecipeForest"
     ]

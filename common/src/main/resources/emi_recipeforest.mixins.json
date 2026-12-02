@@ -17,6 +17,7 @@
     "EmiReloadManagerMixin",
     "EmiReloadWorkerMixin",
     "EmiFavoritesMixin",
+    "EmiFavoriteMixin",
     "SidebarButtonWidgetMixin",
     "EmiSearchWidgetMixin",
     "EmiScreenManagerMixin",

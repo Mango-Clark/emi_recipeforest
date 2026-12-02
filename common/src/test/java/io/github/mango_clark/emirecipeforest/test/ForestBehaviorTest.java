@@ -50,6 +50,7 @@ class ForestBehaviorTest {
     void resetForest() throws Exception {
         Object minecraft = call(runtime.type("net.minecraft.client.Minecraft"), "getInstance", types());
         field(minecraft, "gameDirectory", gameDirectory.toFile());
+        ((List<?>) runtime.type("dev.emi.emi.runtime.EmiFavorites").getField("favorites").get(null)).clear();
         call(manager, "clear", types());
         call(runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks"), "load", types());
     }
@@ -107,6 +108,7 @@ class ForestBehaviorTest {
         jsonAdd(legacyRoot, "searches", jsonArray());
         jsonAdd(legacyRoot, "trees", jsonArray());
         Path config = gameDirectory.resolve("config/emi_recipeforest.json");
+        Files.createDirectories(config.getParent());
         Files.writeString(config, gsonString(legacyRoot));
         call(bookmarks, "load", types());
         assertEquals(4, call(bookmarks, "getListLength", types()));
@@ -133,24 +135,9 @@ class ForestBehaviorTest {
                 runtime.recipe("test:saved-order", runtime.stack("saved-order", 1), List.of()));
         Object forest = call(bookmarks, "addTree", types(String.class), "Saved forest");
 
-        assertTrue((boolean) call(bookmarks, "move", types(ingredient, int.class), forest, 0));
-        assertTrue((boolean) call(bookmarks, "move", types(ingredient, int.class), first, 3));
-        Field iconField = search.getDeclaredField("ICON");
-        iconField.setAccessible(true);
-        Object unownedMatchingIcon = invoke(iconField.get(null), "copy", types());
-        assertFalse((boolean) call(bookmarks, "move", types(ingredient, int.class), unownedMatchingIcon, 0));
-        assertFalse((boolean) call(bookmarks, "remove", types(ingredient), unownedMatchingIcon));
-        List<?> cards = (List<?>) call(bookmarks, "cards", types());
-        assertSame(forest, cards.get(0));
-        assertSame(second, cards.get(1));
-        assertSame(first, cards.get(2));
-
-        call(bookmarks, "load", types());
-        cards = (List<?>) call(bookmarks, "cards", types());
-        assertEquals("Saved forest", call(tree, cards.get(0), "name", types()));
-        assertEquals("second search", call(search, cards.get(1), "query", types()));
-        assertEquals("first search", call(search, cards.get(2), "query", types()));
-
+        assertEquals(List.of(first, second), call(bookmarks, "searches", types()));
+        assertEquals(List.of(forest), call(bookmarks, "trees", types()));
+        List<?> cards = List.of(forest, second, first);
         Method toJson = tree.getDeclaredMethod("toJson");
         toJson.setAccessible(true);
         Object legacyRoot = jsonObject();
@@ -164,8 +151,16 @@ class ForestBehaviorTest {
         jsonArrayAdd(trees, toJson.invoke(cards.get(0)));
         jsonAdd(legacyRoot, "trees", trees);
         Path config = gameDirectory.resolve("config/emi_recipeforest.json");
+        Files.createDirectories(config.getParent());
         Files.writeString(config, gsonString(legacyRoot));
 
+        Class<?> persistent = runtime.type("dev.emi.emi.runtime.EmiPersistentData");
+        Files.deleteIfExists(((java.io.File) persistent.getField("FILE").get(null)).toPath());
+        persistent.getField("fail").setBoolean(null, true);
+        call(bookmarks, "load", types());
+        assertEquals(6, ((List<?>) runtime.type("dev.emi.emi.runtime.EmiFavorites")
+                .getField("favorites").get(null)).size());
+        persistent.getField("fail").setBoolean(null, false);
         call(bookmarks, "load", types());
         cards = (List<?>) call(bookmarks, "cards", types());
         assertEquals("legacy one", call(search, cards.get(0), "query", types()));
@@ -179,6 +174,13 @@ class ForestBehaviorTest {
         assertTrue((boolean) invoke(migratedRoot, "has", types(String.class), "bookmarks"));
         assertFalse((boolean) invoke(migratedRoot, "has", types(String.class), "searches"));
         assertFalse((boolean) invoke(migratedRoot, "has", types(String.class), "trees"));
+        @SuppressWarnings("unchecked")
+        List<Object> favorites = (List<Object>) runtime.type("dev.emi.emi.runtime.EmiFavorites")
+                .getField("favorites").get(null);
+        assertEquals(6, favorites.size());
+        favorites.remove(3);
+        call(bookmarks, "load", types());
+        assertEquals(5, favorites.size(), "completed migration must not restore a deleted favorite");
     }
 
     @Test
