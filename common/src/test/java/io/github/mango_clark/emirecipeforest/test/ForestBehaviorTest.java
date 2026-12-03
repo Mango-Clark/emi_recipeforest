@@ -600,6 +600,23 @@ class ForestBehaviorTest {
     }
 
     @Test
+    void removedRootCardDoesNotTargetAnIdenticalRemainingRoot() throws Exception {
+        Object recipe = runtime.recipe("sidebar:duplicate", runtime.stack("same-goal", 1), List.of());
+        call(manager, "add", types("dev.emi.emi.api.recipe.EmiRecipe"), recipe);
+        call(manager, "add", types("dev.emi.emi.api.recipe.EmiRecipe"), recipe);
+        Class<?> sidebar = runtime.type("io.github.mango_clark.emirecipeforest.screen.ForestSidebar");
+        List<?> cards = (List<?>) call(sidebar, "rootCards", types());
+        Object removed = cards.getFirst();
+        Object remaining = cards.getLast();
+
+        call(manager, "remove", types(int.class), 0);
+
+        assertEquals(-1, invoke(removed, "index", types()));
+        assertEquals(0, invoke(remaining, "index", types()));
+        assertSame(remaining, ((List<?>) call(sidebar, "rootCards", types())).getFirst());
+    }
+
+    @Test
     void reloadSnapshotSurvivesRetryUntilSuccess() throws Exception {
         Object oldRecipe = runtime.recipe("reload:retry", runtime.stack("retry-old", 1), List.of());
         call(manager, "add", types("dev.emi.emi.api.recipe.EmiRecipe"), oldRecipe);
