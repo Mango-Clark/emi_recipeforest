@@ -97,4 +97,50 @@ class LegacyBookmarkMigrationTest {
             assertTrue(favorites.isEmpty());
         }
     }
+
+    @Test
+    void retryAfterCompletionWriteFailureDoesNotDuplicateFavorites() throws Exception {
+        try (IsolatedEmiRuntime runtime = new IsolatedEmiRuntime()) {
+            Class<?> json = runtime.type("com.google.gson.JsonObject");
+            Class<?> element = runtime.type("com.google.gson.JsonElement");
+            Class<?> array = runtime.type("com.google.gson.JsonArray");
+            Object search = json.getConstructor().newInstance();
+            var property = json.getMethod("addProperty", String.class, String.class);
+            property.invoke(search, "type", "search");
+            property.invoke(search, "query", "crafting");
+            Object bookmarks = array.getConstructor().newInstance();
+            array.getMethod("add", element).invoke(bookmarks, search);
+            Object configuration = json.getConstructor().newInstance();
+            json.getMethod("addProperty", String.class, Number.class).invoke(configuration, "schema", 3);
+            json.getMethod("add", String.class, element).invoke(configuration, "bookmarks", bookmarks);
+
+            Class<?> gson = runtime.type("com.google.gson.Gson");
+            Object codec = gson.getConstructor().newInstance();
+            String encoded = (String) gson.getMethod("toJson", Object.class).invoke(codec, configuration);
+            Path config = directory.resolve("config/emi_recipeforest.json");
+            Path blockedWrite = Files.createDirectories(config.resolveSibling("emi_recipeforest.json.tmp"));
+            Files.writeString(config, encoded);
+            Class<?> minecraft = runtime.type("net.minecraft.client.Minecraft");
+            minecraft.getField("gameDirectory").set(minecraft.getMethod("getInstance").invoke(null), directory.toFile());
+            runtime.type("dev.emi.emi.runtime.EmiPersistentData").getField("FILE")
+                    .set(null, directory.resolve("emi.json").toFile());
+            var load = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks").getMethod("load");
+            List<?> favorites = (List<?>) runtime.type("dev.emi.emi.runtime.EmiFavorites").getField("favorites").get(null);
+
+            load.invoke(null);
+            assertTrue(Files.isRegularFile(directory.resolve("emi.json")));
+            assertEquals(encoded, Files.readString(config));
+            assertEquals(1, favorites.size());
+            Object firstFavorite = favorites.getFirst();
+
+            Files.delete(blockedWrite);
+            load.invoke(null);
+            assertEquals(1, favorites.size());
+            assertSame(firstFavorite, favorites.getFirst());
+            Object saved = gson.getMethod("fromJson", String.class, Class.class)
+                    .invoke(codec, Files.readString(config), json);
+            Object migrated = json.getMethod("get", String.class).invoke(saved, "favoritesMigrated");
+            assertTrue((boolean) element.getMethod("getAsBoolean").invoke(migrated));
+        }
+    }
 }
