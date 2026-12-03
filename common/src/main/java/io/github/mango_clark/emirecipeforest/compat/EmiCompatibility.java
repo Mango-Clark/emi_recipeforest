@@ -100,6 +100,10 @@ public final class EmiCompatibility {
      */
     public static void validateTargetOrThrow(String targetClassName, ClassNode targetClass) {
         validateVersionOrThrow();
+        validateTarget(targetClassName, targetClass, currentVersion());
+    }
+
+    static void validateTarget(String targetClassName, ClassNode targetClass, String version) {
         List<String> missing = new ArrayList<>();
         switch (targetClassName) {
             case "dev.emi.emi.bom.BoM" -> {
@@ -146,6 +150,8 @@ public final class EmiCompatibility {
                 requireMethod(targetClass, "addFavoriteAt",
                         "(Ldev/emi/emi/api/stack/EmiIngredient;I)V", true, missing);
             }
+            case "dev.emi.emi.runtime.EmiFavorite" -> requireDeclaredMethod(targetClass, "strictEquals",
+                    "(Ldev/emi/emi/api/stack/EmiIngredient;)Z", false, missing);
             case "dev.emi.emi.runtime.EmiSidebars" -> requireMethod(targetClass, "getStacks",
                     "(Ldev/emi/emi/config/SidebarType;)Ljava/util/List;", true, missing);
             case "dev.emi.emi.screen.widget.EmiSearchWidget" ->
@@ -251,7 +257,7 @@ public final class EmiCompatibility {
         }
 
         if (!missing.isEmpty()) {
-            throw incompatibleContracts(currentVersion(), "target " + targetClassName, missing);
+            throw incompatibleContracts(version, "target " + targetClassName, missing);
         }
     }
 
@@ -324,7 +330,11 @@ public final class EmiCompatibility {
 
     private static void requireMethod(ClassNode owner, String name, String descriptor, boolean requireStatic,
             List<String> missing) {
-        descriptor = runtimeDescriptor(descriptor);
+        requireDeclaredMethod(owner, name, runtimeDescriptor(descriptor), requireStatic, missing);
+    }
+
+    private static void requireDeclaredMethod(ClassNode owner, String name, String descriptor, boolean requireStatic,
+            List<String> missing) {
         if (hasPublicMethod(owner, name, descriptor, requireStatic)) {
             return;
         }
