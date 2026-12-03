@@ -559,6 +559,9 @@ class ForestBehaviorTest {
         assertEquals(goal, field(field(root, "goal"), "ingredient"));
         assertSame(alternative, field(field(root, "goal"), "recipe"));
         call(bookmarks, "addTree", types(String.class), "Secondary output");
+        Class<?> snapshotType = runtime.type("io.github.mango_clark.emirecipeforest.forest.RootSnapshot");
+        Object snapshot = call(snapshotType, "capture", types("dev.emi.emi.bom.MaterialTree"), root);
+        assertEquals(goal, invoke(snapshot, "previewOutput", types()), "Saved Forest preview goal");
 
         call(manager, "beginRecipeReload", types());
         call(manager, "finishRecipeReload", types());
