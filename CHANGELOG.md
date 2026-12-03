@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Retrying a favorites migration after restart preserves the IDs of saved forests with folded nodes.
 - Opening an EMI recipe screen on Fabric no longer fails while applying the recipe button texture mixin.
 - Validate EMI's favorite comparison method so loading favorites in a world no longer aborts Mixin application.
 - Matching output and consumption probabilities cancel exactly, preserving partial crafting progress and valid batch counts at the long limit.

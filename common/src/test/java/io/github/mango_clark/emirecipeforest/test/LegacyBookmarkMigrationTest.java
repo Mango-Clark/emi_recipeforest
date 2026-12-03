@@ -14,6 +14,30 @@ class LegacyBookmarkMigrationTest {
     @TempDir Path directory;
 
     @Test
+    void rootSnapshotPreservesFoldOrderUsedForLegacyFavoriteIds() throws Exception {
+        try (IsolatedEmiRuntime runtime = new IsolatedEmiRuntime()) {
+            Class<?> json = runtime.type("com.google.gson.JsonObject");
+            Class<?> element = runtime.type("com.google.gson.JsonElement");
+            Class<?> snapshot = runtime.type("io.github.mango_clark.emirecipeforest.forest.RootSnapshot");
+            var property = json.getMethod("addProperty", String.class, String.class);
+            for (List<String> paths : List.of(List.of("0", "1"), List.of("1", "0"))) {
+                Object root = json.getConstructor().newInstance();
+                Object folds = json.getConstructor().newInstance();
+                property.invoke(root, "recipe", "minecraft:crafting_table");
+                for (String path : paths) {
+                    property.invoke(folds, path, "EXPANDED");
+                }
+                json.getMethod("add", String.class, element).invoke(root, "folds", folds);
+                Object restored = snapshot.getMethod("fromJson", json).invoke(null, root);
+                Object encoded = snapshot.getMethod("toJson").invoke(restored);
+                Object encodedFolds = json.getMethod("getAsJsonObject", String.class).invoke(encoded, "folds");
+                var encodedPaths = (java.util.Set<?>) json.getMethod("keySet").invoke(encodedFolds);
+                assertEquals(paths, List.copyOf(encodedPaths));
+            }
+        }
+    }
+
+    @Test
     void migrationPreservesMalformedLegacySettingsAndDoesNotRestoreDeletedFavorites() throws Exception {
         try (IsolatedEmiRuntime runtime = new IsolatedEmiRuntime()) {
             Class<?> json = runtime.type("com.google.gson.JsonObject");

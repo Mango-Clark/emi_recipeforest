@@ -1,6 +1,7 @@
 package io.github.mango_clark.emirecipeforest.forest;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +36,8 @@ public final class RootSnapshot {
         this.batches = batches;
         this.goal = goal == null ? null : goal.deepCopy();
         this.resolutions = List.copyOf(resolutions);
-        this.folds = Map.copyOf(folds);
+        // Preserve the saved field order so legacy bookmark migration IDs survive a restart.
+        this.folds = Collections.unmodifiableMap(new LinkedHashMap<>(folds));
     }
 
     /** Captures a live root, or returns null when the root has no recipe ID. */
