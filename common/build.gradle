@@ -81,7 +81,8 @@ def emiCompatibilityContracts = [
                 [token: ' run(', descriptor: '()V', access: 'public']
         ],
         'dev.emi.emi.runtime.EmiFavorites': [
-                [token: ' updateSynthetic(', descriptor: '(Ldev/emi/emi/api/recipe/EmiPlayerInventory;)V', access: 'public static']
+                [token: ' updateSynthetic(', descriptor: '(Ldev/emi/emi/api/recipe/EmiPlayerInventory;)V', access: 'public static'],
+                [token: ' addFavorite(', descriptor: '(Ldev/emi/emi/api/stack/EmiIngredient;Ldev/emi/emi/api/recipe/EmiRecipe;)V', access: 'public static']
         ],
         'dev.emi.emi.runtime.EmiFavorite': [
                 [token: ' strictEquals(', descriptor: '(Ldev/emi/emi/api/stack/EmiIngredient;)Z', access: 'public']
@@ -220,6 +221,7 @@ def emiCompatibilityContracts = [
                 [token: ' mouseDragged(', descriptor: '(DDIDD)Z', access: 'public static'],
                 [token: ' repopulatePanels(', descriptor: '(Ldev/emi/emi/config/SidebarType;)V', access: 'public static'],
                 [token: ' getHoveredStack(', descriptor: '(IIZ)Ldev/emi/emi/api/stack/EmiStackInteraction;', access: 'public static'],
+                [token: ' getHoveredSpace(', descriptor: '(II)Ldev/emi/emi/screen/EmiScreenManager$ScreenSpace;', access: 'public static'],
                 [token: ' pressedStack;', descriptor: 'Ldev/emi/emi/api/stack/EmiIngredient;', access: 'public static'],
                 [token: ' draggedStack;', descriptor: 'Ldev/emi/emi/api/stack/EmiIngredient;', access: 'public static'],
                 [token: ' search;', descriptor: 'Ldev/emi/emi/screen/widget/EmiSearchWidget;', access: 'public static'],

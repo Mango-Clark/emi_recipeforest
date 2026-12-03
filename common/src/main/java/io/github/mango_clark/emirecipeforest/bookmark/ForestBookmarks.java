@@ -40,7 +40,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.world.item.Items;
 
-/** Addon-owned search and forest bookmarks, independent of EMI's emi.json. */
+/** Search and forest favorites, addon settings, and the legacy bookmark backup. */
 public final class ForestBookmarks {
     private static final int SCHEMA_VERSION = 3;
     private static final int PREVIOUS_SCHEMA_VERSION = 2;
@@ -411,52 +411,6 @@ public final class ForestBookmarks {
      */
     public static Consumer<String> saveCurrentTreeCallback() {
         return ForestBookmarks::addTree;
-    }
-
-    /**
-     * Removes and persists an addon-owned bookmark card.
-     *
-     * @param card bookmark card
-     * @return whether a card was removed
-     */
-    public static boolean remove(EmiIngredient card) {
-        int index = indexOfCard(card);
-        if (index < 0) {
-            return false;
-        }
-        CARDS.remove(index);
-        save();
-        return true;
-    }
-
-    /**
-     * Moves an owned card to an insertion edge using EMI Favorites' offset semantics.
-     *
-     * @param card bookmark card being moved
-     * @param offset insertion edge before removing the original card
-     * @return whether the card was owned and moved
-     */
-    public static boolean move(EmiIngredient card, int offset) {
-        int original = indexOfCard(card);
-        if (original < 0) {
-            return false;
-        }
-        if (original < offset) {
-            offset--;
-        }
-        CARDS.remove(original);
-        CARDS.add(clamp(offset, 0, CARDS.size()), card);
-        save();
-        return true;
-    }
-
-    private static int indexOfCard(EmiIngredient card) {
-        for (int i = 0; i < CARDS.size(); i++) {
-            if (CARDS.get(i) == card) {
-                return i;
-            }
-        }
-        return -1;
     }
 
     /**

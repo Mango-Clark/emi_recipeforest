@@ -13,7 +13,9 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.stack.EmiStackInteraction;
 import dev.emi.emi.config.EmiConfig;
+import dev.emi.emi.config.SidebarType;
 import dev.emi.emi.runtime.EmiDrawContext;
+import dev.emi.emi.runtime.EmiFavorites;
 import dev.emi.emi.screen.EmiScreenBase;
 import dev.emi.emi.screen.EmiScreenManager.SidebarPanel;
 import dev.emi.emi.screen.EmiScreenManager.ScreenSpace;
@@ -107,7 +109,7 @@ public abstract class EmiScreenManagerMixin {
         }
         EmiStackInteraction hovered = EmiScreenManager.getHoveredStack(
                 mouseX, mouseY, true);
-        if (hovered == null || hovered.isEmpty()) {
+        if (hovered == null || hovered.isEmpty() || ForestBookmarks.bookmark(hovered.getStack()) != null) {
             return false;
         }
         if (hovered.getStack() instanceof RootCard root) {
@@ -132,9 +134,12 @@ public abstract class EmiScreenManagerMixin {
     private static void recipeForest$handleViewStackForest(EmiStackInteraction hovered,
             Function<EmiBind, Boolean> input, CallbackInfoReturnable<Boolean> cir) {
         if (ForestBookmarks.bookmark(hovered.getStack()) != null) {
-            if (!input.apply(EmiConfig.favorite)) {
-                cir.setReturnValue(true);
+            boolean favorite = input.apply(EmiConfig.favorite);
+            if (favorite) {
+                EmiFavorites.addFavorite(hovered.getStack(), hovered.getRecipeContext());
+                EmiScreenManager.repopulatePanels(SidebarType.FAVORITES);
             }
+            cir.setReturnValue(favorite);
             return;
         }
         if (!input.apply(EmiConfig.viewStackTree)) {
@@ -186,9 +191,28 @@ public abstract class EmiScreenManagerMixin {
         EmiIngredient dragged = EmiScreenManager.draggedStack;
         EmiIngredient bookmark = ForestBookmarks.bookmark(card);
         if (bookmark != null) {
-            if (!dragged.isEmpty() || EmiConfig.favorite.matchesMouse(button)) return;
-            if (EmiScreenManager.getHoveredStack((int) mouseX, (int) mouseY, true).getStack() != card) return;
-            if (button == 1 && EmiInput.isShiftDown() && bookmark instanceof TreeBookmark tree) {
+            if (EmiScreenManager.isDisabled() || EmiScreenBase.getCurrent().isEmpty()) {
+                recipeForest$clearDragState();
+                cir.setReturnValue(false);
+                return;
+            }
+            if (!dragged.isEmpty()) {
+                ScreenSpace target = EmiScreenManager.getHoveredSpace((int) mouseX, (int) mouseY);
+                if (target == null || target.getType() != SidebarType.FAVORITES) {
+                    recipeForest$clearDragState();
+                    cir.setReturnValue(true);
+                }
+                return;
+            }
+            EmiStackInteraction hovered = EmiScreenManager.getHoveredStack((int) mouseX, (int) mouseY, true);
+            if (hovered.getStack() != card) {
+                recipeForest$clearDragState();
+                cir.setReturnValue(true);
+                return;
+            }
+            if (EmiConfig.favorite.matchesMouse(button)) {
+                EmiScreenManager.stackInteraction(hovered, bind -> bind.matchesMouse(button));
+            } else if (button == 1 && EmiInput.isShiftDown() && bookmark instanceof TreeBookmark tree) {
                 BookmarkNameScreen.openForRename(tree);
             } else if (button == 0) {
                 boolean applied = ForestBookmarks.apply(bookmark);

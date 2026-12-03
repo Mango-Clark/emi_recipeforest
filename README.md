@@ -2,6 +2,12 @@
 
 EMI addon for managing multiple recipe roots and viewing their combined material costs.
 
+## EMI sidebars
+
+- Press `Ctrl+Enter` in the EMI search field or save a named snapshot from the Forest screen. Both appear in EMI Favorites alongside items and recipes. Click to restore, Shift-right-click a forest to rename it, or use your EMI favorite binding to remove a bookmark.
+- Add **Current Recipe Forest roots** to a sidebar's **Pages** in EMI Config. Click a root to open it, drag to reorder it, or right-click to remove it from the current Forest.
+- Existing bookmarks migrate into `emi.json`. RecipeForest keeps the legacy entries in `config/emi_recipeforest.json` as a backup. EMI can discard RecipeForest entries if it saves favorites while the addon is absent.
+
 ## Compatibility
 
 | Minecraft | Loaders | EMI |

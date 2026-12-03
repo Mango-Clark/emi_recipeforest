@@ -222,6 +222,8 @@ public final class EmiCompatibility {
                         "(Ldev/emi/emi/runtime/EmiDrawContext;IIFLdev/emi/emi/screen/EmiScreenBase;)V", true, missing);
                 requireMethod(targetClass, "getHoveredPanel",
                         "(II)Ldev/emi/emi/screen/EmiScreenManager$SidebarPanel;", true, missing);
+                requireMethod(targetClass, "getHoveredSpace",
+                        "(II)Ldev/emi/emi/screen/EmiScreenManager$ScreenSpace;", true, missing);
                 requireMethod(targetClass, "keyPressed", "(III)Z", true, missing);
                 requireMethod(targetClass, "genericInteraction", "(Ljava/util/function/Function;)Z", true, missing);
                 requireMethod(targetClass, "stackInteraction",

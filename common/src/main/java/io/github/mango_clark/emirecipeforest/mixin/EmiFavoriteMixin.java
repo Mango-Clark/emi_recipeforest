@@ -12,10 +12,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class EmiFavoriteMixin {
     @Inject(method = "strictEquals", at = @At("HEAD"), cancellable = true)
     private void recipeForest$compareBookmarks(EmiIngredient other, CallbackInfoReturnable<Boolean> cir) {
-        String left = ForestBookmarks.bookmarkId((EmiIngredient) (Object) this);
-        String right = ForestBookmarks.bookmarkId(other);
+        EmiIngredient left = ForestBookmarks.bookmark((EmiIngredient) (Object) this);
+        EmiIngredient right = ForestBookmarks.bookmark(other);
         if (left != null || right != null) {
-            cir.setReturnValue(left != null && left.equals(right));
+            cir.setReturnValue(left != null && right != null && left.getClass() == right.getClass()
+                    && ForestBookmarks.bookmarkId(left).equals(ForestBookmarks.bookmarkId(right)));
         }
     }
 }
