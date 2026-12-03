@@ -21,8 +21,12 @@ public abstract class RecipeButtonWidgetMixin {
     private static final ResourceLocation RECIPE_FOREST$BUTTONS = EmiPort.id("emi_recipeforest",
             "textures/gui/buttons.png");
 
-    @ModifyExpressionValue(method = { "render", INTERMEDIARY_RENDER }, at = @At(value = "FIELD",
-            target = "Ldev/emi/emi/EmiRenderHelper;BUTTONS", opcode = Opcodes.GETSTATIC))
+    @ModifyExpressionValue(method = { "render", INTERMEDIARY_RENDER }, at = {
+        @At(value = "FIELD", target = "Ldev/emi/emi/EmiRenderHelper;BUTTONS:Lnet/minecraft/resources/ResourceLocation;",
+                opcode = Opcodes.GETSTATIC),
+        @At(value = "FIELD", target = "Ldev/emi/emi/EmiRenderHelper;BUTTONS:Lnet/minecraft/class_2960;",
+                opcode = Opcodes.GETSTATIC)
+    })
     private ResourceLocation recipeForest$treeButtonTexture(ResourceLocation nativeTexture) {
         return (Object) this instanceof RecipeTreeButtonWidget && !EmiInput.isShiftDown()
                 ? RECIPE_FOREST$BUTTONS
