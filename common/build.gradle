@@ -202,6 +202,10 @@ def emiCompatibilityContracts = [
                 [token: 'BoMScreen(', descriptor: '(Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;)V', access: 'public'],
                 [token: ' old;', descriptor: 'Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;', access: 'public']
         ],
+        'dev.emi.emi.screen.EmiScreenBase': [
+                [token: ' getCurrent(', descriptor: '()Ldev/emi/emi/screen/EmiScreenBase;', access: 'public static'],
+                [token: ' screen(', descriptor: '()Lnet/minecraft/client/gui/screens/Screen;', access: 'public']
+        ],
         'dev.emi.emi.screen.widget.SizedButtonWidget': [
                 [token: 'SizedButtonWidget(', descriptor: '(IIIIIILjava/util/function/BooleanSupplier;Lnet/minecraft/client/gui/components/Button$OnPress;Ljava/util/List;)V', access: 'public'],
                 [token: ' texture;', descriptor: 'Lnet/minecraft/resources/ResourceLocation;', access: 'protected']

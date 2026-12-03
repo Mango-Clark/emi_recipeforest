@@ -104,7 +104,7 @@ public abstract class EmiScreenManagerMixin {
 
     @Unique
     private static boolean recipeForest$addHoveredRecipe(int mouseX, int mouseY) {
-        if (EmiScreenManager.isDisabled() || EmiScreenBase.getCurrent().isEmpty()) {
+        if (recipeForest$isInteractionDisabled()) {
             return false;
         }
         EmiStackInteraction hovered = EmiScreenManager.getHoveredStack(
@@ -191,7 +191,7 @@ public abstract class EmiScreenManagerMixin {
         EmiIngredient dragged = EmiScreenManager.draggedStack;
         EmiIngredient bookmark = ForestBookmarks.bookmark(card);
         if (bookmark != null) {
-            if (EmiScreenManager.isDisabled() || EmiScreenBase.getCurrent().isEmpty()) {
+            if (recipeForest$isInteractionDisabled()) {
                 recipeForest$clearDragState();
                 cir.setReturnValue(false);
                 return;
@@ -232,7 +232,7 @@ public abstract class EmiScreenManagerMixin {
             }
             return;
         }
-        if (EmiScreenManager.isDisabled() || EmiScreenBase.getCurrent().isEmpty()) {
+        if (recipeForest$isInteractionDisabled()) {
             recipeForest$clearDragState();
             cir.setReturnValue(false);
             return;
@@ -299,6 +299,13 @@ public abstract class EmiScreenManagerMixin {
     @Unique
     private static boolean recipeForest$isOwnedCard(EmiIngredient ingredient) {
         return ingredient instanceof RootCard;
+    }
+
+    @Unique
+    private static boolean recipeForest$isInteractionDisabled() {
+        // Older EMI versions return null for an unsupported screen.
+        EmiScreenBase base = EmiScreenBase.getCurrent();
+        return base == null || base.screen() == null || EmiScreenManager.isDisabled();
     }
 
     @Unique
