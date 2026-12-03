@@ -9,7 +9,10 @@ import java.util.WeakHashMap;
 
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
+import dev.emi.emi.config.EmiConfig;
+import dev.emi.emi.runtime.EmiSidebars;
 import dev.emi.emi.screen.EmiScreenManager;
+import dev.emi.emi.screen.EmiScreenManager.SidebarPanel;
 import dev.emi.emi.search.EmiSearch;
 import io.github.mango_clark.emirecipeforest.Constants;
 import io.github.mango_clark.emirecipeforest.forest.RootSnapshot;
@@ -38,9 +41,11 @@ public final class BookmarkPreview {
         bakedStacks = null;
     }
 
-    /** Returns matching stacks in EMI's current search source order. */
+    /** Returns matches in the same source order as restoring the saved search. */
     public static List<EmiStack> search(String query) {
-        List<? extends EmiIngredient> currentSource = EmiScreenManager.getSearchSource();
+        SidebarPanel panel = EmiScreenManager.getSearchPanel();
+        List<? extends EmiIngredient> currentSource = panel != null && panel.supportsType(EmiConfig.searchSidebarFocus)
+                ? EmiSidebars.getStacks(EmiConfig.searchSidebarFocus) : EmiScreenManager.getSearchSource();
         if (currentSource == null) {
             invalidateSearch();
             return List.of();

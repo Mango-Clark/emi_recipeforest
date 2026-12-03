@@ -23,6 +23,7 @@ import dev.emi.emi.input.EmiBind;
 import dev.emi.emi.input.EmiInput;
 import dev.emi.emi.screen.EmiScreenManager;
 import dev.emi.emi.screen.widget.SizedButtonWidget;
+import io.github.mango_clark.emirecipeforest.bookmark.BookmarkPreview;
 import io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks;
 import io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks.TreeBookmark;
 import io.github.mango_clark.emirecipeforest.forest.ForestManager;
@@ -70,10 +71,10 @@ public abstract class EmiScreenManagerMixin {
     }
 
     @Inject(method = "repopulatePanels", at = @At("HEAD"))
-    private static void recipeForest$invalidatePreview(dev.emi.emi.config.SidebarType type, CallbackInfo ci) {
+    private static void recipeForest$invalidatePreview(SidebarType type, CallbackInfo ci) {
         SidebarPanel searchPanel = EmiScreenManager.getSearchPanel();
-        if (searchPanel != null && type == searchPanel.getType()) {
-            io.github.mango_clark.emirecipeforest.bookmark.BookmarkPreview.invalidateSearch();
+        if (searchPanel != null && (type == searchPanel.getType() || type == EmiConfig.searchSidebarFocus)) {
+            BookmarkPreview.invalidateSearch();
         }
     }
 
