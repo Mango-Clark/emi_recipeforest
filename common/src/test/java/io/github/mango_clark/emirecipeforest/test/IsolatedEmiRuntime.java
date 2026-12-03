@@ -283,7 +283,7 @@ final class IsolatedEmiRuntime implements AutoCloseable {
             Map.entry("dev.emi.emi.runtime.EmiPersistentData", """
                 package dev.emi.emi.runtime;
                 public final class EmiPersistentData {
-                    public static final java.io.File FILE = new java.io.File(System.getProperty("java.io.tmpdir"), "rf-emi-test.json");
+                    public static java.io.File FILE = new java.io.File(System.getProperty("java.io.tmpdir"), "rf-emi-test.json");
                     public static boolean fail;
                     public static void save() {
                         if (fail) return;

@@ -1,6 +1,7 @@
 package io.github.mango_clark.emirecipeforest.test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
@@ -38,7 +39,7 @@ class LegacyBookmarkMigrationTest {
     }
 
     @Test
-    void migrationPreservesMalformedLegacySettingsAndDoesNotRestoreDeletedFavorites() throws Exception {
+    void migrationRetriesFailedFavoriteWritesAndKeepsTheLegacyBackup() throws Exception {
         try (IsolatedEmiRuntime runtime = new IsolatedEmiRuntime()) {
             Class<?> json = runtime.type("com.google.gson.JsonObject");
             Class<?> element = runtime.type("com.google.gson.JsonElement");
@@ -65,7 +66,23 @@ class LegacyBookmarkMigrationTest {
             minecraft.getField("gameDirectory").set(client, directory.toFile());
 
             Class<?> bookmarks = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks");
+            Class<?> persistentData = runtime.type("dev.emi.emi.runtime.EmiPersistentData");
+            persistentData.getField("FILE").set(null, directory.resolve("emi.json").toFile());
+            var fail = persistentData.getField("fail");
+            @SuppressWarnings("unchecked")
+            List<Object> favorites = (List<Object>) runtime.type("dev.emi.emi.runtime.EmiFavorites")
+                    .getField("favorites").get(null);
+
+            fail.setBoolean(null, true);
             bookmarks.getMethod("load").invoke(null);
+            assertEquals(encoded, Files.readString(config));
+            assertEquals(1, favorites.size());
+            Object firstFavorite = favorites.getFirst();
+
+            fail.setBoolean(null, false);
+            bookmarks.getMethod("load").invoke(null);
+            assertEquals(1, favorites.size());
+            assertSame(firstFavorite, favorites.getFirst());
             Object saved = gson.getMethod("fromJson", String.class, Class.class)
                     .invoke(codec, Files.readString(config), json);
             Object savedSettings = json.getMethod("getAsJsonObject", String.class).invoke(saved, "settings");
@@ -75,10 +92,6 @@ class LegacyBookmarkMigrationTest {
             assertEquals("keep", element.getMethod("getAsString").invoke(value));
             assertTrue((boolean) json.getMethod("has", String.class).invoke(saved, "favoritesMigrated"));
 
-            @SuppressWarnings("unchecked")
-            List<Object> favorites = (List<Object>) runtime.type("dev.emi.emi.runtime.EmiFavorites")
-                    .getField("favorites").get(null);
-            assertEquals(1, favorites.size());
             favorites.clear();
             bookmarks.getMethod("load").invoke(null);
             assertTrue(favorites.isEmpty());
