@@ -10,6 +10,7 @@ import java.util.WeakHashMap;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.config.EmiConfig;
+import dev.emi.emi.config.SidebarType;
 import dev.emi.emi.runtime.EmiSidebars;
 import dev.emi.emi.screen.EmiScreenManager;
 import dev.emi.emi.screen.EmiScreenManager.SidebarPanel;
@@ -39,6 +40,13 @@ public final class BookmarkPreview {
         SEARCHES.clear();
         source = null;
         bakedStacks = null;
+    }
+
+    /** Clears Favorites previews before EMI changes the backing contents of its sidebar view. */
+    public static void invalidateFavoritesSearch() {
+        if (source != null && source == EmiSidebars.getStacks(SidebarType.FAVORITES)) {
+            invalidateSearch();
+        }
     }
 
     /** Returns matches in the same source order as restoring the saved search. */

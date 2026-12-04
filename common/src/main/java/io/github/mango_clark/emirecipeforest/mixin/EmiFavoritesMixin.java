@@ -32,6 +32,7 @@ public abstract class EmiFavoritesMixin {
 
     @Inject(method = "updateSynthetic", at = @At("HEAD"), cancellable = true)
     private static void recipeForest$updateSynthetic(EmiPlayerInventory inventory, CallbackInfo ci) {
+        BookmarkPreview.invalidateFavoritesSearch();
         if (ForestManager.size() > 1 && ForestManager.isCraftingMode()) {
             ForestFavorites.updateSynthetic(inventory);
             ci.cancel();
