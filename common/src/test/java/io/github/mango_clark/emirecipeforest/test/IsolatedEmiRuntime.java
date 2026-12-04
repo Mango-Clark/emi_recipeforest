@@ -301,6 +301,9 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                                 array.add(entry);
                             }
                             root.add("favorites", array);
+                            // Model the save mixin before EMI opens the destination for writing.
+                            Class.forName("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks")
+                                .getMethod("addMigrationReceipt", com.google.gson.JsonObject.class).invoke(null, root);
                             java.nio.file.Files.writeString(FILE.toPath(), new com.google.gson.Gson().toJson(root));
                         } catch (Exception e) { throw new RuntimeException(e); }
                     }

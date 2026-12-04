@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Saved search previews use the sidebar EMI will search when the bookmark is restored and refresh as crafting favorites change.
 - Sidebar bookmark and root controls work with the oldest supported EMI versions.
 - The EMI favorite binding removes saved searches and forests even when it shares an input with recipe lookup or bookmark actions. Bookmarks only reorder inside Favorites.
+- Deleted bookmarks stay deleted after a restart or reload when EMI saved the migration but RecipeForest could not record completion.
 - Retrying a favorites migration after restart preserves the IDs of saved forests with folded nodes.
 - Opening an EMI recipe screen on Fabric no longer fails while applying the recipe button texture mixin.
 - Validate EMI's favorite comparison method so loading favorites in a world no longer aborts Mixin application.

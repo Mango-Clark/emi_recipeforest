@@ -7,8 +7,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import dev.emi.emi.runtime.EmiFavorite;
 import dev.emi.emi.runtime.EmiFavorites;
@@ -57,7 +59,9 @@ public final class ForestBookmarks {
     public static final int DEFAULT_FOREST_KEY_CODE = 70;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final List<EmiIngredient> CARDS = new ArrayList<>();
+    private static final String MIGRATION_RECEIPT_KEY = "emi_recipeforest:migrated_bookmarks";
     private static boolean migrated;
+    private static String migrationReceipt;
     private static JsonObject preservedLegacyRoot;
     private static int rootGridColumns = 8;
     private static int rootGridRows = 2;
@@ -463,6 +467,7 @@ public final class ForestBookmarks {
     private static void loadFromDisk() {
         CARDS.clear();
         migrated = false;
+        migrationReceipt = null;
         preservedLegacyRoot = null;
         rootGridColumns = 8;
         rootGridRows = 2;
@@ -631,6 +636,7 @@ public final class ForestBookmarks {
 
     private static void migrate() {
         if (migrated || CARDS.isEmpty()) return;
+        List<String> ids = new ArrayList<>(CARDS.size());
         for (int i = 0; i < CARDS.size(); i++) {
             EmiIngredient card = CARDS.get(i);
             String payload = card instanceof SearchBookmark search ? "search:" + search.query
@@ -639,37 +645,66 @@ public final class ForestBookmarks {
                     .getBytes(StandardCharsets.UTF_8)).toString();
             if (card instanceof SearchBookmark search) search.id = id;
             if (card instanceof TreeBookmark tree) tree.id = id;
+            ids.add(id);
+        }
+        migrationReceipt = UUID.nameUUIDFromBytes(String.join(",", ids).getBytes(StandardCharsets.UTF_8)).toString();
+        if (hasSavedMigration()) {
+            completeMigration();
+            return;
+        }
+        for (EmiIngredient card : CARDS) {
+            String id = bookmarkId(card);
             if (EmiFavorites.favorites.stream().noneMatch(f -> id.equals(bookmarkId(f)))) {
                 EmiFavorites.favorites.add(new EmiFavorite(card, null));
             }
         }
         EmiPersistentData.save();
-        try {
-            JsonObject root = GSON.fromJson(Files.readString(EmiPersistentData.FILE.toPath()), JsonObject.class);
-            JsonArray favorites = array(root, "favorites");
-            for (EmiIngredient card : CARDS) {
-                String id = bookmarkId(card);
-                boolean found = false;
-                for (JsonElement favorite : favorites) {
-                    if (favorite.isJsonObject() && favorite.getAsJsonObject().has("stack")) {
-                        JsonElement stack = favorite.getAsJsonObject().get("stack");
-                        if (stack.isJsonObject() && id.equals(stringValue(stack.getAsJsonObject(), "id", ""))) {
-                            found = true;
-                            break;
-                        }
-                    }
+        if (hasSavedMigration()) completeMigration();
+    }
+
+    /** Saves proof of the copy alongside EMI favorites so later deletions can be kept on retry. */
+    public static void addMigrationReceipt(JsonObject root) {
+        if (migrationReceipt == null) return;
+        if (migrated || containsLegacyCards(root) || hasSavedMigration()) {
+            root.addProperty(MIGRATION_RECEIPT_KEY, migrationReceipt);
+        }
+    }
+
+    private static boolean containsLegacyCards(JsonObject root) {
+        Set<String> remaining = new HashSet<>();
+        for (EmiIngredient card : CARDS) remaining.add(bookmarkId(card));
+        for (JsonElement favorite : array(root, "favorites")) {
+            if (favorite.isJsonObject()) {
+                JsonElement stack = favorite.getAsJsonObject().get("stack");
+                if (stack != null && stack.isJsonObject()) {
+                    remaining.remove(stringValue(stack.getAsJsonObject(), "id", ""));
                 }
-                if (!found) return;
             }
-            migrated = true;
-            if (preservedLegacyRoot != null) {
-                preservedLegacyRoot.addProperty("favoritesMigrated", true);
-                writeRoot(preservedLegacyRoot);
-            } else {
-                save();
-            }
+        }
+        return remaining.isEmpty();
+    }
+
+    private static boolean hasSavedMigration() {
+        Path file = EmiPersistentData.FILE.toPath();
+        if (!Files.isRegularFile(file)) return false;
+        try {
+            JsonObject root = GSON.fromJson(Files.readString(file), JsonObject.class);
+            // An older version could have saved the full copy before receipts were added.
+            return root != null && (migrationReceipt.equals(stringValue(root, MIGRATION_RECEIPT_KEY, ""))
+                    || containsLegacyCards(root));
         } catch (Exception exception) {
             Constants.LOG.error("Could not verify migrated RecipeForest favorites", exception);
+            return false;
+        }
+    }
+
+    private static void completeMigration() {
+        migrated = true;
+        if (preservedLegacyRoot != null) {
+            preservedLegacyRoot.addProperty("favoritesMigrated", true);
+            writeRoot(preservedLegacyRoot);
+        } else {
+            save();
         }
     }
 

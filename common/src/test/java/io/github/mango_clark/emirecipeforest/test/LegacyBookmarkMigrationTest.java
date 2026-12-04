@@ -6,10 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class LegacyBookmarkMigrationTest {
     @TempDir Path directory;
@@ -98,18 +101,21 @@ class LegacyBookmarkMigrationTest {
         }
     }
 
-    @Test
-    void retryAfterCompletionWriteFailureDoesNotDuplicateFavorites() throws Exception {
+    @ParameterizedTest
+    @CsvSource({"0, false", "1, false", "3, false", "1, true"})
+    void retryAfterCompletionWriteFailurePreservesEdits(int removed, boolean preexistingCopy) throws Exception {
         try (IsolatedEmiRuntime runtime = new IsolatedEmiRuntime()) {
             Class<?> json = runtime.type("com.google.gson.JsonObject");
             Class<?> element = runtime.type("com.google.gson.JsonElement");
             Class<?> array = runtime.type("com.google.gson.JsonArray");
-            Object search = json.getConstructor().newInstance();
             var property = json.getMethod("addProperty", String.class, String.class);
-            property.invoke(search, "type", "search");
-            property.invoke(search, "query", "crafting");
             Object bookmarks = array.getConstructor().newInstance();
-            array.getMethod("add", element).invoke(bookmarks, search);
+            for (String query : List.of("crafting", "furnace", "compass")) {
+                Object search = json.getConstructor().newInstance();
+                property.invoke(search, "type", "search");
+                property.invoke(search, "query", query);
+                array.getMethod("add", element).invoke(bookmarks, search);
+            }
             Object configuration = json.getConstructor().newInstance();
             json.getMethod("addProperty", String.class, Number.class).invoke(configuration, "schema", 3);
             json.getMethod("add", String.class, element).invoke(configuration, "bookmarks", bookmarks);
@@ -122,21 +128,43 @@ class LegacyBookmarkMigrationTest {
             Files.writeString(config, encoded);
             Class<?> minecraft = runtime.type("net.minecraft.client.Minecraft");
             minecraft.getField("gameDirectory").set(minecraft.getMethod("getInstance").invoke(null), directory.toFile());
-            runtime.type("dev.emi.emi.runtime.EmiPersistentData").getField("FILE")
-                    .set(null, directory.resolve("emi.json").toFile());
+            Path emiFile = directory.resolve("emi.json");
+            Class<?> persistentData = runtime.type("dev.emi.emi.runtime.EmiPersistentData");
+            persistentData.getField("FILE").set(null, emiFile.toFile());
             var load = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks").getMethod("load");
             List<?> favorites = (List<?>) runtime.type("dev.emi.emi.runtime.EmiFavorites").getField("favorites").get(null);
 
             load.invoke(null);
-            assertTrue(Files.isRegularFile(directory.resolve("emi.json")));
+            assertTrue(Files.isRegularFile(emiFile));
             assertEquals(encoded, Files.readString(config));
-            assertEquals(1, favorites.size());
-            Object firstFavorite = favorites.getFirst();
+            assertEquals(3, favorites.size());
+            var decode = gson.getMethod("fromJson", String.class, Class.class);
+            var diskFavorites = json.getMethod("getAsJsonArray", String.class);
+            if (preexistingCopy) {
+                // Simulate a copy written by the previous version, then an EMI write failure on upgrade.
+                Object previousEmiRoot = json.getConstructor().newInstance();
+                Object previousFavorites = diskFavorites.invoke(decode.invoke(codec, Files.readString(emiFile), json), "favorites");
+                json.getMethod("add", String.class, element).invoke(previousEmiRoot, "favorites", previousFavorites);
+                Files.writeString(emiFile, (String) gson.getMethod("toJson", Object.class).invoke(codec, previousEmiRoot));
+                persistentData.getField("fail").setBoolean(null, true);
+                load.invoke(null);
+                persistentData.getField("fail").setBoolean(null, false);
+            }
+            List<?> expectedFavorites = new ArrayList<>(favorites.subList(removed, favorites.size()));
+            favorites.subList(0, removed).clear();
+            persistentData.getMethod("save").invoke(null);
+            Object editedFavorites = diskFavorites.invoke(decode.invoke(codec, Files.readString(emiFile), json), "favorites");
+
+            load.invoke(null);
+            assertEquals(expectedFavorites, favorites);
+            assertEquals(editedFavorites.toString(),
+                    diskFavorites.invoke(decode.invoke(codec, Files.readString(emiFile), json), "favorites").toString());
 
             Files.delete(blockedWrite);
             load.invoke(null);
-            assertEquals(1, favorites.size());
-            assertSame(firstFavorite, favorites.getFirst());
+            assertEquals(expectedFavorites, favorites);
+            assertEquals(editedFavorites.toString(),
+                    diskFavorites.invoke(decode.invoke(codec, Files.readString(emiFile), json), "favorites").toString());
             Object saved = gson.getMethod("fromJson", String.class, Class.class)
                     .invoke(codec, Files.readString(config), json);
             Object migrated = json.getMethod("get", String.class).invoke(saved, "favoritesMigrated");
