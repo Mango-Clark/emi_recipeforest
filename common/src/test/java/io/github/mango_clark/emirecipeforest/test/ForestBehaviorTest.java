@@ -56,6 +56,25 @@ class ForestBehaviorTest {
     }
 
     @Test
+    void forestChangesInvalidateEmiInventorySnapshot() throws Exception {
+        Object recipe = runtime.recipe("test:refresh", runtime.stack("output", 1), List.of());
+        Object tree = call(manager, "add", types("dev.emi.emi.api.recipe.EmiRecipe"), recipe);
+        Class<?> inventory = runtime.type("dev.emi.emi.api.recipe.EmiPlayerInventory");
+        var lastInventory = runtime.type("dev.emi.emi.screen.EmiScreenManager").getField("lastPlayerInventory");
+        Object snapshot = inventory.getConstructor(List.class).newInstance(List.of());
+        lastInventory.set(null, snapshot);
+        call(manager, "setCraftingMode", types(boolean.class), true);
+        assertNull(lastInventory.get(null));
+        lastInventory.set(null, snapshot);
+        call(manager, "tryChangeBatches", types(List.class, ToLongFunction.class), List.of(tree),
+                (ToLongFunction<Object>) ignored -> 2L);
+        assertNull(lastInventory.get(null));
+        lastInventory.set(null, snapshot);
+        call(manager, "setCraftingMode", types(boolean.class), false);
+        assertNull(lastInventory.get(null));
+    }
+
+    @Test
     void forestAllowsDuplicateRootsAndKeepsSelectionInsideRemovalBoundaries() throws Exception {
         Object output = runtime.stack("plank", 1);
         Object recipe = runtime.recipe("test:plank", output, List.of());

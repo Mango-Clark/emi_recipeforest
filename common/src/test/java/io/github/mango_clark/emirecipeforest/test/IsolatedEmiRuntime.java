@@ -443,6 +443,7 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 import dev.emi.emi.config.SidebarSide;
                 import dev.emi.emi.config.SidebarType;
                 public final class EmiScreenManager {
+                    public static dev.emi.emi.api.recipe.EmiPlayerInventory lastPlayerInventory;
                     public static final Search search=new Search();
                     public static void repopulatePanels(SidebarType type){}
                     public static final class Search { public void setValue(String value){} }

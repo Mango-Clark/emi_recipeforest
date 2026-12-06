@@ -604,6 +604,8 @@ public final class ForestManager {
     private static void synchronizeSelectedTree() {
         BoM.tree = getSelectedTree();
         BoM.craftingMode = craftingMode;
+        // EMI rebuilds crafting favorites when its inventory snapshot changes.
+        EmiScreenManager.lastPlayerInventory = null;
         EmiScreenManager.repopulatePanels(io.github.mango_clark.emirecipeforest.screen.ForestSidebar.type());
     }
 
