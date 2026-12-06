@@ -415,6 +415,7 @@ final class IsolatedEmiRuntime implements AutoCloseable {
             Map.entry("dev.emi.emi.config.EmiConfig", """
                 package dev.emi.emi.config;
                 public final class EmiConfig {
+                    public static SidebarType searchSidebarFocus=SidebarType.FAVORITES;
                     @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME) @java.lang.annotation.Target(java.lang.annotation.ElementType.FIELD) public @interface ConfigValue { String value(); }
                     @ConfigValue("binds.view-recipes") public static dev.emi.emi.input.EmiBind viewRecipes=new dev.emi.emi.input.EmiBind("key.emi.view_recipes",82);
                     @ConfigValue("binds.favorite") public static dev.emi.emi.input.EmiBind favorite=new dev.emi.emi.input.EmiBind("key.emi.favorite",65);
@@ -443,6 +444,9 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 import dev.emi.emi.config.SidebarSide;
                 import dev.emi.emi.config.SidebarType;
                 public final class EmiScreenManager {
+                    public static java.util.List<? extends EmiIngredient> searchSource=java.util.List.of();
+                    public static java.util.List<? extends EmiIngredient> getSearchSource(){return searchSource;}
+                    public static SidebarPanel getSearchPanel(){return null;}
                     public static dev.emi.emi.api.recipe.EmiPlayerInventory lastPlayerInventory;
                     public static final Search search=new Search();
                     public static void repopulatePanels(SidebarType type){}
@@ -468,6 +472,29 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 """),
             Map.entry("dev.emi.emi.api.widget.Bounds", """
                 package dev.emi.emi.api.widget; public class Bounds {}
+                """),
+            Map.entry("dev.emi.emi.runtime.EmiSidebars", """
+                package dev.emi.emi.runtime;
+                public final class EmiSidebars { public static java.util.List<? extends dev.emi.emi.api.stack.EmiIngredient> getStacks(dev.emi.emi.config.SidebarType type){return java.util.List.of();} }
+                """),
+            Map.entry("dev.emi.emi.search.EmiSearch", """
+                package dev.emi.emi.search;
+                public final class EmiSearch {
+                    public static java.util.Set<dev.emi.emi.api.stack.EmiStack> bakedStacks = new java.util.HashSet<>();
+                    public static java.util.concurrent.CountDownLatch entered, proceed;
+                    public static final java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+                    public static boolean matches = true;
+                    public static class CompiledQuery {
+                        public CompiledQuery(String query) {}
+                        public boolean isEmpty(){return false;}
+                        public boolean test(dev.emi.emi.api.stack.EmiStack stack){
+                            calls.incrementAndGet();
+                            if(entered!=null) entered.countDown();
+                            try { if(proceed!=null) proceed.await(); } catch(InterruptedException e){Thread.currentThread().interrupt();}
+                            return matches;
+                        }
+                    }
+                }
                 """),
             Map.entry("dev.emi.emi.config.SidebarSide", """
                 package dev.emi.emi.config; public enum SidebarSide { LEFT }
