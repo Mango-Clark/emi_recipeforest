@@ -27,4 +27,9 @@ public class FabricPlatformHelper implements IPlatformHelper {
     public boolean isDevelopmentEnvironment() {
         return FabricLoader.getInstance().isDevelopmentEnvironment();
     }
+
+    @Override
+    public boolean usesIntermediaryNames() {
+        return FabricLoader.getInstance().getMappingResolver().getCurrentRuntimeNamespace().equals("intermediary");
+    }
 }

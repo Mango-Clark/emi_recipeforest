@@ -1,6 +1,7 @@
 package io.github.mango_clark.emirecipeforest.mixin;
 
 import dev.emi.emi.runtime.EmiReloadManager;
+import io.github.mango_clark.emirecipeforest.bookmark.BookmarkPreview;
 import io.github.mango_clark.emirecipeforest.forest.ForestManager;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,11 +15,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class EmiReloadManagerMixin {
     @Inject(method = "clear", at = @At("HEAD"))
     private static void recipeForest$clearSessionForest(CallbackInfo ci) {
+        recipeForest$runOnClientThreadAndWait(BookmarkPreview::clear);
         recipeForest$runOnClientThreadAndWait(ForestManager::clear);
     }
 
     @Inject(method = "reload", at = @At("HEAD"))
     private static void recipeForest$captureLiveForest(CallbackInfo ci) {
+        recipeForest$runOnClientThreadAndWait(BookmarkPreview::clear);
         recipeForest$runOnClientThreadAndWait(ForestManager::beginRecipeReload);
     }
 

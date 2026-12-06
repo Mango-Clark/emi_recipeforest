@@ -14,17 +14,24 @@ import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.stack.EmiStackInteraction;
 import dev.emi.emi.config.EmiConfig;
 import dev.emi.emi.config.SidebarType;
+import dev.emi.emi.runtime.EmiDrawContext;
+import dev.emi.emi.runtime.EmiFavorites;
+import dev.emi.emi.screen.EmiScreenBase;
+import dev.emi.emi.screen.EmiScreenManager.SidebarPanel;
+import dev.emi.emi.screen.EmiScreenManager.ScreenSpace;
 import dev.emi.emi.input.EmiBind;
 import dev.emi.emi.input.EmiInput;
 import dev.emi.emi.screen.EmiScreenManager;
 import dev.emi.emi.screen.widget.SizedButtonWidget;
+import io.github.mango_clark.emirecipeforest.bookmark.BookmarkPreview;
 import io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks;
-import io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks.SearchBookmark;
 import io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks.TreeBookmark;
 import io.github.mango_clark.emirecipeforest.forest.ForestManager;
 import io.github.mango_clark.emirecipeforest.input.ForestBind;
 import io.github.mango_clark.emirecipeforest.screen.BookmarkNameScreen;
 import io.github.mango_clark.emirecipeforest.screen.ForestScreen;
+import io.github.mango_clark.emirecipeforest.screen.ForestSidebar;
+import io.github.mango_clark.emirecipeforest.screen.ForestSidebar.RootCard;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
@@ -50,8 +57,10 @@ public abstract class EmiScreenManagerMixin {
     @Shadow
     private static EmiPlayerInventory lastPlayerInventory;
 
+
     @Inject(method = "<clinit>", at = @At("TAIL"))
     private static void recipeForest$replaceTreeButtonCallback(CallbackInfo ci) {
+
         EmiScreenManager.tree = new RecipeForestTreeButton(0, 0, button -> {
             if (ForestManager.isEmpty()) {
                 EmiApi.viewRecipeTree();
@@ -59,6 +68,14 @@ public abstract class EmiScreenManagerMixin {
                 ForestScreen.open();
             }
         });
+    }
+
+    @Inject(method = "repopulatePanels", at = @At("HEAD"))
+    private static void recipeForest$invalidatePreview(SidebarType type, CallbackInfo ci) {
+        SidebarPanel searchPanel = EmiScreenManager.getSearchPanel();
+        if (searchPanel != null && (type == searchPanel.getType() || type == EmiConfig.searchSidebarFocus)) {
+            BookmarkPreview.invalidateSearch();
+        }
     }
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
@@ -88,10 +105,21 @@ public abstract class EmiScreenManagerMixin {
 
     @Unique
     private static boolean recipeForest$addHoveredRecipe(int mouseX, int mouseY) {
+        if (recipeForest$isInteractionDisabled()) {
+            return false;
+        }
         EmiStackInteraction hovered = EmiScreenManager.getHoveredStack(
                 mouseX, mouseY, true);
-        if (hovered == null || hovered.isEmpty()) {
+        if (hovered == null || hovered.isEmpty() || ForestBookmarks.bookmark(hovered.getStack()) != null) {
             return false;
+        }
+        if (hovered.getStack() instanceof RootCard root) {
+            int index = root.index();
+            if (index >= 0) {
+                ForestManager.remove(index);
+                recipeForest$refreshPanels();
+            }
+            return true;
         }
         EmiRecipe recipe = recipeForest$resolveRecipe(hovered);
         if (recipe == null || !recipe.supportsRecipeTree()) {
@@ -99,12 +127,22 @@ public abstract class EmiScreenManagerMixin {
         }
 
         ForestManager.add(recipe);
+        recipeForest$refreshPanels();
         return true;
     }
 
     @Inject(method = "stackInteraction", at = @At("HEAD"), cancellable = true)
     private static void recipeForest$handleViewStackForest(EmiStackInteraction hovered,
             Function<EmiBind, Boolean> input, CallbackInfoReturnable<Boolean> cir) {
+        if (ForestBookmarks.bookmark(hovered.getStack()) != null) {
+            boolean favorite = input.apply(EmiConfig.favorite);
+            if (favorite) {
+                EmiFavorites.addFavorite(hovered.getStack(), hovered.getRecipeContext());
+                EmiScreenManager.repopulatePanels(SidebarType.FAVORITES);
+            }
+            cir.setReturnValue(favorite);
+            return;
+        }
         if (!input.apply(EmiConfig.viewStackTree)) {
             return;
         }
@@ -151,51 +189,144 @@ public abstract class EmiScreenManagerMixin {
     private static void recipeForest$handleBookmarkCard(double mouseX, double mouseY, int button,
             CallbackInfoReturnable<Boolean> cir) {
         EmiIngredient card = EmiScreenManager.pressedStack;
-        if (!recipeForest$isBookmarkCard(card)) {
-            if (recipeForest$isBookmarkCard(EmiScreenManager.draggedStack)) {
+        EmiIngredient dragged = EmiScreenManager.draggedStack;
+        EmiIngredient bookmark = ForestBookmarks.bookmark(card);
+        if (bookmark != null) {
+            if (recipeForest$isInteractionDisabled()) {
+                recipeForest$clearDragState();
+                cir.setReturnValue(false);
+                return;
+            }
+            if (!dragged.isEmpty()) {
+                ScreenSpace target = EmiScreenManager.getHoveredSpace((int) mouseX, (int) mouseY);
+                if (target == null || target.getType() != SidebarType.FAVORITES) {
+                    recipeForest$clearDragState();
+                    cir.setReturnValue(true);
+                }
+                return;
+            }
+            EmiStackInteraction hovered = EmiScreenManager.getHoveredStack((int) mouseX, (int) mouseY, true);
+            if (hovered.getStack() != card) {
+                recipeForest$clearDragState();
+                cir.setReturnValue(true);
+                return;
+            }
+            if (EmiConfig.favorite.matchesMouse(button)) {
+                EmiScreenManager.stackInteraction(hovered, bind -> bind.matchesMouse(button));
+            } else if (button == 1 && EmiInput.isShiftDown() && bookmark instanceof TreeBookmark tree) {
+                BookmarkNameScreen.openForRename(tree);
+            } else if (button == 0) {
+                boolean applied = ForestBookmarks.apply(bookmark);
+                if (bookmark instanceof TreeBookmark) {
+                    if (applied) ForestScreen.open();
+                    else if (Minecraft.getInstance().player != null) Minecraft.getInstance().player.displayClientMessage(Component.translatable("message.emi_recipeforest.bookmark.invalid"), false);
+                }
+            } else return;
+            recipeForest$clearDragState();
+            cir.setReturnValue(true);
+            return;
+        }
+        if (!recipeForest$isOwnedCard(card)) {
+            if (recipeForest$isOwnedCard(dragged)) {
                 recipeForest$clearDragState();
                 cir.setReturnValue(true);
             }
             return;
         }
+        if (recipeForest$isInteractionDisabled()) {
+            recipeForest$clearDragState();
+            cir.setReturnValue(false);
+            return;
+        }
 
         try {
-            if (button == 1) {
-                if (card instanceof TreeBookmark tree && EmiInput.isShiftDown()) {
-                    BookmarkNameScreen.openForRename(tree);
-                } else if (ForestBookmarks.remove(card)) {
-                    EmiScreenManager.repopulatePanels(SidebarType.FAVORITES);
-                }
-            } else if (button == 0) {
-                boolean applied = ForestBookmarks.apply(card);
-                if (card instanceof TreeBookmark) {
-                    if (applied) {
-                        ForestScreen.open();
-                    } else if (Minecraft.getInstance().player != null) {
-                        Minecraft.getInstance().player.displayClientMessage(
-                                Component.translatable("message.emi_recipeforest.bookmark.invalid"), false);
+            if (!dragged.isEmpty()) {
+                int x = (int) mouseX;
+                int y = (int) mouseY;
+                SidebarPanel panel = EmiScreenManager.getHoveredPanel(x, y);
+                ScreenSpace space = recipeForest$hoveredRoots(panel, x, y);
+                if (space != null && dragged instanceof RootCard root) {
+                    int start = recipeForest$rootPageOffset(panel, space);
+                    int edge = start + recipeForest$insertionEdge(space, start, x, y);
+                    int from = root.index();
+                    if (from >= 0) {
+                        int destination = edge > from ? edge - 1 : edge;
+                        ForestManager.move(from, Math.max(0, Math.min(destination, ForestManager.size() - 1)));
                     }
+                    recipeForest$refreshPanels();
                 }
+                return;
+            }
+            if (EmiScreenManager.getHoveredStack((int) mouseX, (int) mouseY, true).getStack() != card) {
+                return;
+            }
+            if (card instanceof RootCard root) {
+                int index = root.index();
+                if (index >= 0 && button == 1) {
+                    ForestManager.remove(index);
+                    recipeForest$refreshPanels();
+                } else if (index >= 0 && button == 0) {
+                    ForestManager.select(index);
+                    ForestScreen.open();
+                }
+                return;
             }
         } finally {
             recipeForest$clearDragState();
+            cir.setReturnValue(true);
         }
-        cir.setReturnValue(true);
     }
 
-    @Inject(method = "mouseDragged", at = @At("HEAD"), cancellable = true)
-    private static void recipeForest$cancelBookmarkDrag(double mouseX, double mouseY, int button,
-            double deltaX, double deltaY, CallbackInfoReturnable<Boolean> cir) {
-        if (recipeForest$isBookmarkCard(EmiScreenManager.pressedStack)
-                || recipeForest$isBookmarkCard(EmiScreenManager.draggedStack)) {
-            recipeForest$clearDragState();
-            cir.setReturnValue(false);
+    @Inject(method = "renderDraggedStack", at = @At("HEAD"))
+    private static void recipeForest$drawInsertionEdge(EmiDrawContext context, int mouseX, int mouseY,
+            float delta, EmiScreenBase base, CallbackInfo ci) {
+        EmiIngredient dragged = EmiScreenManager.draggedStack;
+        if (!(dragged instanceof RootCard)) {
+            return;
+        }
+        SidebarPanel panel = EmiScreenManager.getHoveredPanel(mouseX, mouseY);
+        ScreenSpace space = recipeForest$hoveredRoots(panel, mouseX, mouseY);
+        if (space != null) {
+            int start = recipeForest$rootPageOffset(panel, space);
+            int edge = recipeForest$insertionEdge(space, start, mouseX, mouseY);
+            context.push();
+            context.matrices().translate(0, 0, 200);
+            context.fill(space.getEdgeX(edge) - 1, space.getEdgeY(edge), 2, 18, 0xFF00FFFF);
+            context.pop();
         }
     }
 
     @Unique
-    private static boolean recipeForest$isBookmarkCard(EmiIngredient ingredient) {
-        return ingredient instanceof SearchBookmark || ingredient instanceof TreeBookmark;
+    private static ScreenSpace recipeForest$hoveredRoots(SidebarPanel panel, int x, int y) {
+        ScreenSpace space = panel == null ? null : panel.getHoveredSpace(x, y);
+        return space != null && space.getType() == ForestSidebar.type() ? space : null;
+    }
+
+    @Unique
+    private static int recipeForest$rootPageOffset(SidebarPanel panel, ScreenSpace space) {
+        return space == panel.space ? panel.page * space.pageSize : 0;
+    }
+
+    @Unique
+    private static int recipeForest$insertionEdge(ScreenSpace space, int start, int x, int y) {
+        return Math.min(space.getClosestEdge(x, y), Math.max(0, ForestManager.size() - start));
+    }
+
+    @Unique
+    private static boolean recipeForest$isOwnedCard(EmiIngredient ingredient) {
+        return ingredient instanceof RootCard;
+    }
+
+    @Unique
+    private static boolean recipeForest$isInteractionDisabled() {
+        // Older EMI versions return null for an unsupported screen.
+        EmiScreenBase base = EmiScreenBase.getCurrent();
+        return base == null || base.screen() == null || EmiScreenManager.isDisabled();
+    }
+
+    @Unique
+    private static void recipeForest$refreshPanels() {
+        EmiScreenManager.repopulatePanels(ForestSidebar.type());
     }
 
     @Unique

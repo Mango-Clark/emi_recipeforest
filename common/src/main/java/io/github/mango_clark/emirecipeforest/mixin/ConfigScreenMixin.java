@@ -1,5 +1,11 @@
 package io.github.mango_clark.emirecipeforest.mixin;
 
+import static io.github.mango_clark.emirecipeforest.compat.MinecraftNames.INTERMEDIARY_INIT;
+import static io.github.mango_clark.emirecipeforest.compat.MinecraftNames.INTERMEDIARY_KEY_PRESSED;
+import static io.github.mango_clark.emirecipeforest.compat.MinecraftNames.INTERMEDIARY_KEY_RELEASED;
+import static io.github.mango_clark.emirecipeforest.compat.MinecraftNames.INTERMEDIARY_MOUSE_CLICKED;
+
+import dev.emi.emi.EmiPort;
 import dev.emi.emi.input.EmiBind;
 import dev.emi.emi.screen.ConfigScreen;
 import dev.emi.emi.screen.widget.config.ConfigSearch;
@@ -19,6 +25,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Desc;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -53,7 +60,7 @@ public abstract class ConfigScreenMixin extends Screen {
         recipeForest$originalConfig = ForestBookmarks.captureConfigState();
     }
 
-    @Inject(method = "init", at = @At("HEAD"))
+    @Inject(method = { "init", INTERMEDIARY_INIT }, at = @At("HEAD"))
     private void recipeForest$rememberGroupState(CallbackInfo ci) {
         recipeForest$forestBindWasActive = false;
         recipeForest$anyBindWasActive = false;
@@ -68,7 +75,7 @@ public abstract class ConfigScreenMixin extends Screen {
         }
     }
 
-    @Inject(method = "init", at = @At(value = "INVOKE",
+    @Inject(method = { "init", INTERMEDIARY_INIT }, at = @At(value = "INVOKE",
             target = "Ldev/emi/emi/screen/ConfigScreen;addJumpButtons()V"))
     private void recipeForest$addSettingsGroup(CallbackInfo ci) {
         RecipeForestConfigWidgets.addSettings((ConfigScreen) (Object) this, list, search,
@@ -80,10 +87,10 @@ public abstract class ConfigScreenMixin extends Screen {
         return emiChanges + recipeForest$originalConfig.countChanges(ForestBookmarks.captureConfigState());
     }
 
-    @ModifyArg(method = "init", at = @At(value = "INVOKE",
-            target = "Ldev/emi/emi/EmiPort;newButton(IIIILnet/minecraft/network/chat/Component;"
-                    + "Lnet/minecraft/client/gui/components/Button$OnPress;)"
-                    + "Lnet/minecraft/client/gui/components/Button;", ordinal = 0), index = 5)
+    @ModifyArg(method = { "init", INTERMEDIARY_INIT }, at = @At(value = "INVOKE",
+            desc = @Desc(owner = EmiPort.class, value = "newButton", ret = Button.class,
+                    args = { int.class, int.class, int.class, int.class, Component.class, Button.OnPress.class }),
+            ordinal = 0), index = 5)
     private Button.OnPress recipeForest$includeConfigInRevert(Button.OnPress nativeRevert) {
         return button -> {
             ForestBookmarks.restoreConfigState(recipeForest$originalConfig);
@@ -106,27 +113,27 @@ public abstract class ConfigScreenMixin extends Screen {
         }
     }
 
-    @Inject(method = { "keyPressed", "keyReleased" }, at = @At("HEAD"))
+    @Inject(method = { "keyPressed", INTERMEDIARY_KEY_PRESSED, "keyReleased", INTERMEDIARY_KEY_RELEASED }, at = @At("HEAD"))
     private void recipeForest$trackForestBindKeyStart(int keyCode, int scanCode, int modifiers,
             CallbackInfoReturnable<Boolean> cir) {
         recipeForest$forestBindWasActive |= activeBind == ForestBind.INSTANCE;
         recipeForest$anyBindWasActive |= activeBind != null;
     }
 
-    @Inject(method = { "keyPressed", "keyReleased" }, at = @At("RETURN"))
+    @Inject(method = { "keyPressed", INTERMEDIARY_KEY_PRESSED, "keyReleased", INTERMEDIARY_KEY_RELEASED }, at = @At("RETURN"))
     private void recipeForest$trackForestBindKeyEnd(int keyCode, int scanCode, int modifiers,
             CallbackInfoReturnable<Boolean> cir) {
         recipeForest$persistFinishedForestBind();
     }
 
-    @Inject(method = "mouseClicked", at = @At("HEAD"))
+    @Inject(method = { "mouseClicked", INTERMEDIARY_MOUSE_CLICKED }, at = @At("HEAD"))
     private void recipeForest$trackForestBindMouseStart(double mouseX, double mouseY, int button,
             CallbackInfoReturnable<Boolean> cir) {
         recipeForest$forestBindWasActive |= activeBind == ForestBind.INSTANCE;
         recipeForest$anyBindWasActive |= activeBind != null;
     }
 
-    @Inject(method = "mouseClicked", at = @At("RETURN"))
+    @Inject(method = { "mouseClicked", INTERMEDIARY_MOUSE_CLICKED }, at = @At("RETURN"))
     private void recipeForest$trackForestBindMouseEnd(double mouseX, double mouseY, int button,
             CallbackInfoReturnable<Boolean> cir) {
         recipeForest$persistFinishedForestBind();

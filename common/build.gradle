@@ -22,6 +22,9 @@ dependencies {
     compileOnly group: 'org.ow2.asm', name: 'asm-tree', version: '9.7'
     testImplementation platform('org.junit:junit-bom:5.10.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.ow2.asm:asm-tree:9.7'
+    // Match Minecraft 1.20.1's fastutil for the isolated EMI favorite-counter tests.
+    testRuntimeOnly 'it.unimi.dsi:fastutil:8.5.12'
 }
 
 tasks.named('test', Test).configure {
@@ -29,6 +32,16 @@ tasks.named('test', Test).configure {
 }
 
 def emiCompatibilityContracts = [
+        'dev.emi.emi.bom.TreeCost': [
+                [token: ' gcd(', descriptor: '(JJ)J', access: 'public']
+        ],
+        'dev.emi.emi.bom.ChanceMaterialCost': [
+                [token: 'ChanceMaterialCost(', descriptor: '(Ldev/emi/emi/api/stack/EmiIngredient;JF)V', access: 'public'],
+                [token: ' minBatch;', descriptor: 'J', access: 'public'],
+                [token: ' chance;', descriptor: 'F', access: 'public'],
+                [token: ' getEffectiveAmount(', descriptor: '()J', access: 'public'],
+                [token: ' merge(', descriptor: '(JF)V', access: 'public']
+        ],
         'dev.emi.emi.bom.BoM': [
                 [token: ' tree;', descriptor: 'Ldev/emi/emi/bom/MaterialTree;', access: 'public static'],
                 [token: ' craftingMode;', descriptor: 'Z', access: 'public static'],
@@ -61,8 +74,15 @@ def emiCompatibilityContracts = [
                 [token: ' reload(', descriptor: '()V', access: 'public static'],
                 [token: ' isLoaded(', descriptor: '()Z', access: 'public static']
         ],
+        'dev.emi.emi.runtime.EmiReloadManager$ReloadWorker': [
+                [token: ' run(', descriptor: '()V', access: 'public']
+        ],
         'dev.emi.emi.runtime.EmiFavorites': [
-                [token: ' updateSynthetic(', descriptor: '(Ldev/emi/emi/api/recipe/EmiPlayerInventory;)V', access: 'public static']
+                [token: ' updateSynthetic(', descriptor: '(Ldev/emi/emi/api/recipe/EmiPlayerInventory;)V', access: 'public static'],
+                [token: ' addFavorite(', descriptor: '(Ldev/emi/emi/api/stack/EmiIngredient;Ldev/emi/emi/api/recipe/EmiRecipe;)V', access: 'public static']
+        ],
+        'dev.emi.emi.runtime.EmiFavorite': [
+                [token: ' strictEquals(', descriptor: '(Ldev/emi/emi/api/stack/EmiIngredient;)Z', access: 'public']
         ],
         'dev.emi.emi.runtime.EmiSidebars': [
                 [token: ' getStacks(', descriptor: '(Ldev/emi/emi/config/SidebarType;)Ljava/util/List;', access: 'public static']
@@ -179,11 +199,21 @@ def emiCompatibilityContracts = [
                 [token: 'BoMScreen(', descriptor: '(Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;)V', access: 'public'],
                 [token: ' old;', descriptor: 'Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;', access: 'public']
         ],
+        'dev.emi.emi.screen.EmiScreenBase': [
+                [token: ' getCurrent(', descriptor: '()Ldev/emi/emi/screen/EmiScreenBase;', access: 'public static'],
+                [token: ' screen(', descriptor: '()Lnet/minecraft/client/gui/screens/Screen;', access: 'public']
+        ],
         'dev.emi.emi.screen.widget.SizedButtonWidget': [
                 [token: 'SizedButtonWidget(', descriptor: '(IIIIIILjava/util/function/BooleanSupplier;Lnet/minecraft/client/gui/components/Button$OnPress;Ljava/util/List;)V', access: 'public'],
                 [token: ' texture;', descriptor: 'Lnet/minecraft/resources/ResourceLocation;', access: 'protected']
         ],
         'dev.emi.emi.screen.EmiScreenManager': [
+                [token: ' panels;', descriptor: 'Ljava/util/List;', access: 'private static'],
+                [token: ' lastExclusion;', descriptor: 'Ljava/util/List;', access: 'private static'],
+                [token: ' recalculate(', descriptor: '()V', access: 'public static'],
+                [token: ' forceRecalculate(', descriptor: '()V', access: 'public static'],
+                [token: ' updateSidebarButtons(', descriptor: '()V', access: 'private static'],
+                [token: ' renderDraggedStack(', descriptor: '(Ldev/emi/emi/runtime/EmiDrawContext;IIFLdev/emi/emi/screen/EmiScreenBase;)V', access: 'private static'],
                 [token: ' keyPressed(', descriptor: '(III)Z', access: 'public static'],
                 [token: ' genericInteraction(', descriptor: '(Ljava/util/function/Function;)Z', access: 'public static'],
                 [token: ' stackInteraction(', descriptor: '(Ldev/emi/emi/api/stack/EmiStackInteraction;Ljava/util/function/Function;)Z', access: 'public static'],
@@ -192,6 +222,7 @@ def emiCompatibilityContracts = [
                 [token: ' mouseDragged(', descriptor: '(DDIDD)Z', access: 'public static'],
                 [token: ' repopulatePanels(', descriptor: '(Ldev/emi/emi/config/SidebarType;)V', access: 'public static'],
                 [token: ' getHoveredStack(', descriptor: '(IIZ)Ldev/emi/emi/api/stack/EmiStackInteraction;', access: 'public static'],
+                [token: ' getHoveredSpace(', descriptor: '(II)Ldev/emi/emi/screen/EmiScreenManager$ScreenSpace;', access: 'public static'],
                 [token: ' pressedStack;', descriptor: 'Ldev/emi/emi/api/stack/EmiIngredient;', access: 'public static'],
                 [token: ' draggedStack;', descriptor: 'Ldev/emi/emi/api/stack/EmiIngredient;', access: 'public static'],
                 [token: ' search;', descriptor: 'Ldev/emi/emi/screen/widget/EmiSearchWidget;', access: 'public static'],
@@ -199,6 +230,26 @@ def emiCompatibilityContracts = [
                 [token: ' lastPlayerInventory;', descriptor: 'Ldev/emi/emi/api/recipe/EmiPlayerInventory;', access: 'public static'],
                 [token: ' lastMouseX;', descriptor: 'I', access: 'public static'],
                 [token: ' lastMouseY;', descriptor: 'I', access: 'public static']
+        ],
+        'dev.emi.emi.screen.widget.SidebarButtonWidget': [
+                [token: 'SidebarButtonWidget(', descriptor: '(IIIILdev/emi/emi/screen/EmiScreenManager$SidebarPanel;)V', access: 'public'],
+                [token: ' panel;', descriptor: 'Ldev/emi/emi/screen/EmiScreenManager$SidebarPanel;', access: 'private final'],
+                [token: ' getU(', descriptor: '(II)I', access: 'protected'],
+                [token: ' getV(', descriptor: '(II)I', access: 'protected']
+        ],
+        'dev.emi.emi.screen.EmiScreenManager$ScreenSpace': [
+                [token: 'ScreenSpace(', descriptor: '(IIIIZLjava/util/List;Ljava/util/function/Supplier;Z)V', access: 'public'],
+                [token: ' getStacks(', descriptor: '()Ljava/util/List;', access: 'public'],
+                [token: ' getClosestEdge(', descriptor: '(II)I', access: 'public']
+        ],
+        'dev.emi.emi.screen.EmiScreenManager$SidebarPanel': [
+                [token: 'SidebarPanel(', descriptor: '(Ldev/emi/emi/config/SidebarSide;Ldev/emi/emi/config/SidebarPages;)V', access: 'public'],
+                [token: ' getSpaces(', descriptor: '()Ljava/util/List;', access: 'public'],
+                [token: ' setSpaces(', descriptor: '(Ldev/emi/emi/screen/EmiScreenManager$ScreenSpace;Ljava/util/List;)V', access: 'public'],
+                [token: ' getHoveredSpace(', descriptor: '(II)Ldev/emi/emi/screen/EmiScreenManager$ScreenSpace;', access: 'public'],
+                [token: ' supportsType(', descriptor: '(Ldev/emi/emi/config/SidebarType;)Z', access: 'public'],
+                [token: ' isSearch(', descriptor: '()Z', access: 'public'],
+                [token: ' cycleType(', descriptor: '(I)V', access: 'public']
         ],
         'dev.emi.emi.config.EmiConfig$ConfigValue': [
                 [token: ' value(', descriptor: '()Ljava/lang/String;', access: 'public abstract']
@@ -268,11 +319,11 @@ tasks.register('verifyEmiCompatibilityMatrix') {
                         token: ' catalyst;', descriptor: 'Z', access: 'public'
                 ]]
             } else {
-                contracts['dev.emi.emi.bom.TreeCost'] = [[
+                contracts['dev.emi.emi.bom.TreeCost'] << [
                         token: ' isCatalyst(',
                         descriptor: '(Ldev/emi/emi/api/stack/EmiIngredient;)Z',
                         access: 'public static'
-                ]]
+                ]
             }
 
             contracts.each { owner, members ->
@@ -288,6 +339,7 @@ tasks.register('verifyEmiCompatibilityMatrix') {
                 }
                 def lines = output.toString('UTF-8').readLines()
                 if (owner in ['dev.emi.emi.input.EmiBind',
+                        'dev.emi.emi.bom.ChanceMaterialCost',
                         'dev.emi.emi.screen.widget.config.EmiBindWidget']) {
                     def declaration = lines.find { it.startsWith('public ') && it.contains(" ${owner} ") }
                     if (declaration == null || declaration.contains(' final class ')
@@ -309,6 +361,11 @@ tasks.register('verifyEmiCompatibilityMatrix') {
                         if (!signature.startsWith(member.access) || !signature.contains(member.token)) {
                             return false
                         }
+                        if (owner == 'dev.emi.emi.bom.ChanceMaterialCost'
+                                && member.token in [' getEffectiveAmount(', ' merge(']
+                                && signature.contains(' final ')) {
+                            return false
+                        }
                         def descriptorLine = ((index + 1)..<lines.size()).find { !lines[it].trim().isEmpty() }
                         return descriptorLine != null
                                 && lines[descriptorLine].trim() == "descriptor: ${member.descriptor}"
@@ -318,6 +375,38 @@ tasks.register('verifyEmiCompatibilityMatrix') {
                                 + " ${member.token.trim()} descriptor ${member.descriptor}")
                     }
                 }
+            }
+            def reloadWorkerBytecode = new ByteArrayOutputStream()
+            def reloadWorkerResult = project.exec {
+                commandLine javap.absolutePath, '-classpath', jar.absolutePath, '-p', '-c', '-s',
+                        'dev.emi.emi.runtime.EmiReloadManager$ReloadWorker'
+                standardOutput = reloadWorkerBytecode
+                errorOutput = reloadWorkerBytecode
+                ignoreExitValue = true
+            }
+            if (reloadWorkerResult.exitValue != 0) {
+                throw new GradleException("EMI ${version}: unable to inspect ReloadWorker bytecode: "
+                        + reloadWorkerBytecode.toString('UTF-8'))
+            }
+            def reloadWorkerLines = reloadWorkerBytecode.toString('UTF-8').readLines()
+            def runStart = reloadWorkerLines.findIndexOf { it.trim() == 'public void run();' }
+            def runEnd = runStart < 0 ? -1 : ((runStart + 1)..<reloadWorkerLines.size()).find {
+                def line = reloadWorkerLines[it]
+                line.startsWith('  ') && !line.startsWith('    ') && line.trim().endsWith(';')
+            }
+            if (runEnd == null || runEnd < 0) {
+                runEnd = reloadWorkerLines.size()
+            }
+            def runInstructions = runStart < 0 ? [] : reloadWorkerLines.subList(runStart, runEnd)
+                    .collect { it.trim() }.findAll { it ==~ /\d+:\s+[a-z].*/ }
+            def runReturns = runInstructions.count { it ==~ /\d+: return/ }
+            if (runReturns != 1 || runInstructions.size() < 3
+                    || !runInstructions[-1].endsWith(': return')
+                    || !runInstructions[-2].contains('putstatic')
+                    || !runInstructions[-2].contains('// Field dev/emi/emi/runtime/EmiReloadManager.thread:Ljava/lang/Thread;')
+                    || !runInstructions[-3].endsWith(': aconst_null')) {
+                throw new GradleException("EMI ${version}: ReloadWorker.run()V must return once immediately "
+                        + "after clearing EmiReloadManager.thread")
             }
             def screenManagerBytecode = new ByteArrayOutputStream()
             def screenManagerResult = project.exec {

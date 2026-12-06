@@ -35,6 +35,11 @@ public interface IPlatformHelper {
      */
     boolean isDevelopmentEnvironment();
 
+    /** Whether Minecraft bytecode uses Fabric's intermediary names. */
+    default boolean usesIntermediaryNames() {
+        return false;
+    }
+
     /**
      * Gets the name of the environment type as a string.
      *

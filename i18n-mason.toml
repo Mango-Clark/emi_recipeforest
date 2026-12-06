@@ -1,0 +1,7 @@
+version = 1
+default_locale = "en_us"
+locales = ["en_us", "ko_kr"]
+
+[[scopes]]
+paths = ["common/src/main/resources/assets/emi_recipeforest/lang/{locale}.json"]
+locales = ["en_us", "ko_kr"]

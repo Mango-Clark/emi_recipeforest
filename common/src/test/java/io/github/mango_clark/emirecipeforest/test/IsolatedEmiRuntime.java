@@ -33,15 +33,18 @@ final class IsolatedEmiRuntime implements AutoCloseable {
             files.add(file);
         }
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+        URL fastutil = Class.forName("it.unimi.dsi.fastutil.objects.Object2LongMap")
+                .getProtectionDomain().getCodeSource().getLocation();
         try (StandardJavaFileManager manager = compiler.getStandardFileManager(null, null, null)) {
             var units = manager.getJavaFileObjectsFromPaths(files);
-            boolean success = compiler.getTask(null, manager, null, List.of("-d", classes.toString()), null, units).call();
+            boolean success = compiler.getTask(null, manager, null,
+                    List.of("-d", classes.toString(), "-classpath", Path.of(fastutil.toURI()).toString()), null, units).call();
             if (!success) {
                 throw new IllegalStateException("Could not compile isolated EMI test doubles");
             }
         }
         Path mainClasses = Path.of(System.getProperty("user.dir"), "build", "classes", "java", "main");
-        loader = new URLClassLoader(new URL[]{classes.toUri().toURL(), mainClasses.toUri().toURL()},
+        loader = new URLClassLoader(new URL[]{classes.toUri().toURL(), mainClasses.toUri().toURL(), fastutil},
                 ClassLoader.getPlatformClassLoader());
     }
 
@@ -55,9 +58,13 @@ final class IsolatedEmiRuntime implements AutoCloseable {
     }
 
     Object recipe(String id, Object output, List<?> inputs) throws Exception {
+        return recipe(id, List.of(output), inputs);
+    }
+
+    Object recipe(String id, List<?> outputs, List<?> inputs) throws Exception {
         return type("dev.emi.emi.api.recipe.TestRecipe")
-                .getConstructor(String.class, type("dev.emi.emi.api.stack.EmiStack"), List.class)
-                .newInstance(id, output, inputs);
+                .getConstructor(String.class, List.class, List.class)
+                .newInstance(id, outputs, inputs);
     }
 
     @Override
@@ -86,6 +93,13 @@ final class IsolatedEmiRuntime implements AutoCloseable {
             Map.entry("net.minecraft.client.gui.GuiGraphics", """
                 package net.minecraft.client.gui; public class GuiGraphics {}
                 """),
+            Map.entry("dev.emi.emi.screen.tooltip.EmiTooltip", """
+                package dev.emi.emi.screen.tooltip;
+                public class EmiTooltip {
+                    public static java.util.List<net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent>
+                            splitTranslate(String key, Object... args) { return java.util.List.of(); }
+                }
+                """),
             Map.entry("net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent", """
                 package net.minecraft.client.gui.screens.inventory.tooltip;
                 public class ClientTooltipComponent { public static ClientTooltipComponent create(Object text) { return new ClientTooltipComponent(); } }
@@ -108,7 +122,28 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 """),
             Map.entry("net.minecraft.client.Minecraft", """
                 package net.minecraft.client;
-                public final class Minecraft { private static final Minecraft INSTANCE = new Minecraft(); public java.io.File gameDirectory = new java.io.File("."); public static Minecraft getInstance() { return INSTANCE; } }
+                public final class Minecraft {
+                    private static final Minecraft INSTANCE = new Minecraft();
+                    private final Thread clientThread = Thread.currentThread();
+                    private final java.util.concurrent.BlockingQueue<Runnable> tasks =
+                        new java.util.concurrent.LinkedBlockingQueue<>();
+                    public java.io.File gameDirectory = new java.io.File(".");
+                    public net.minecraft.client.player.LocalPlayer player;
+                    public static Minecraft getInstance() { return INSTANCE; }
+                    public boolean isSameThread() { return Thread.currentThread() == clientThread; }
+                    public java.util.concurrent.CompletableFuture<Void> submit(Runnable task) {
+                        return java.util.concurrent.CompletableFuture.runAsync(task, tasks::add);
+                    }
+                    public Runnable awaitTask() throws InterruptedException {
+                        return tasks.poll(5, java.util.concurrent.TimeUnit.SECONDS);
+                    }
+                }
+                """),
+            Map.entry("net.minecraft.client.player.LocalPlayer", """
+                package net.minecraft.client.player; public class LocalPlayer extends net.minecraft.world.entity.player.Player { public void displayClientMessage(net.minecraft.network.chat.Component message, boolean actionBar) {} }
+                """),
+            Map.entry("net.minecraft.world.entity.player.Player", """
+                package net.minecraft.world.entity.player; public class Player {}
                 """),
             Map.entry("com.mojang.blaze3d.platform.InputConstants", """
                 package com.mojang.blaze3d.platform;
@@ -127,15 +162,15 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 """),
             Map.entry("com.google.gson.JsonPrimitive", """
                 package com.google.gson;
-                public final class JsonPrimitive extends JsonElement { private final String value; public JsonPrimitive(Object value){this.value=String.valueOf(value);} public String getAsString(){return value;} }
+                public final class JsonPrimitive extends JsonElement { private final String value; public JsonPrimitive(Object value){this.value=String.valueOf(value);} public String getAsString(){return value;} public String toString(){return value;} }
                 """),
             Map.entry("com.google.gson.JsonArray", """
                 package com.google.gson;
-                public final class JsonArray extends JsonElement implements Iterable<JsonElement> { private final java.util.List<JsonElement> values=new java.util.ArrayList<>(); public void add(JsonElement value){values.add(value);} public void add(String value){add(new JsonPrimitive(value));} public int size(){return values.size();} public JsonElement get(int i){return values.get(i);} public java.util.Iterator<JsonElement> iterator(){return values.iterator();} }
+                public final class JsonArray extends JsonElement implements Iterable<JsonElement> { private final java.util.List<JsonElement> values=new java.util.ArrayList<>(); public void add(JsonElement value){values.add(value);} public void add(String value){add(new JsonPrimitive(value));} public int size(){return values.size();} public JsonElement get(int i){return values.get(i);} public java.util.Iterator<JsonElement> iterator(){return values.iterator();} public String toString(){return values.toString();} }
                 """),
             Map.entry("com.google.gson.JsonObject", """
                 package com.google.gson;
-                public final class JsonObject extends JsonElement { private final java.util.Map<String,JsonElement> values=new java.util.LinkedHashMap<>(); public void add(String key,JsonElement value){values.put(key,value);} public void addProperty(String key,String value){add(key,new JsonPrimitive(value));} public void addProperty(String key,Number value){add(key,new JsonPrimitive(value));} public void addProperty(String key,Boolean value){add(key,new JsonPrimitive(value));} public boolean has(String key){return values.containsKey(key);} public JsonElement get(String key){return values.get(key);} public JsonObject getAsJsonObject(String key){return (JsonObject)get(key);} public JsonArray getAsJsonArray(String key){return (JsonArray)get(key);} public java.util.Set<String> keySet(){return values.keySet();} }
+                public final class JsonObject extends JsonElement { private final java.util.Map<String,JsonElement> values=new java.util.LinkedHashMap<>(); public void add(String key,JsonElement value){values.put(key,value);} public void addProperty(String key,String value){add(key,new JsonPrimitive(value));} public void addProperty(String key,Number value){add(key,new JsonPrimitive(value));} public void addProperty(String key,Boolean value){add(key,new JsonPrimitive(value));} public boolean has(String key){return values.containsKey(key);} public JsonElement get(String key){return values.get(key);} public JsonObject getAsJsonObject(String key){return (JsonObject)get(key);} public JsonArray getAsJsonArray(String key){return (JsonArray)get(key);} public java.util.Set<String> keySet(){return values.keySet();} public String toString(){return values.toString();} }
                 """),
             Map.entry("com.google.gson.Gson", """
                 package com.google.gson;
@@ -172,7 +207,7 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 """),
             Map.entry("dev.emi.emi.api.recipe.TestRecipe", """
                 package dev.emi.emi.api.recipe;
-                public final class TestRecipe implements EmiRecipe { private final net.minecraft.resources.ResourceLocation id; private final dev.emi.emi.api.stack.EmiStack output; private final java.util.List<dev.emi.emi.api.stack.EmiIngredient> inputs; public TestRecipe(String id,dev.emi.emi.api.stack.EmiStack output,java.util.List<dev.emi.emi.api.stack.EmiIngredient> inputs){this.id=new net.minecraft.resources.ResourceLocation(id);this.output=output;this.inputs=inputs;} public net.minecraft.resources.ResourceLocation getId(){return id;} public java.util.List<dev.emi.emi.api.stack.EmiIngredient> getInputs(){return inputs;} public java.util.List<dev.emi.emi.api.stack.EmiStack> getOutputs(){return java.util.List.of(output);} }
+                public final class TestRecipe implements EmiRecipe { private final net.minecraft.resources.ResourceLocation id; private final java.util.List<dev.emi.emi.api.stack.EmiStack> outputs; private final java.util.List<dev.emi.emi.api.stack.EmiIngredient> inputs; public TestRecipe(String id,java.util.List<dev.emi.emi.api.stack.EmiStack> outputs,java.util.List<dev.emi.emi.api.stack.EmiIngredient> inputs){this.id=new net.minecraft.resources.ResourceLocation(id);this.outputs=outputs;this.inputs=inputs;} public net.minecraft.resources.ResourceLocation getId(){return id;} public java.util.List<dev.emi.emi.api.stack.EmiIngredient> getInputs(){return inputs;} public java.util.List<dev.emi.emi.api.stack.EmiStack> getOutputs(){return outputs;} }
                 """),
             Map.entry("dev.emi.emi.api.recipe.EmiResolutionRecipe", """
                 package dev.emi.emi.api.recipe;
@@ -180,7 +215,120 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 """),
             Map.entry("dev.emi.emi.api.recipe.EmiPlayerInventory", """
                 package dev.emi.emi.api.recipe;
-                public final class EmiPlayerInventory { public java.util.Map<dev.emi.emi.api.stack.EmiStack,dev.emi.emi.api.stack.EmiStack> inventory=new java.util.LinkedHashMap<>(); public EmiPlayerInventory(java.util.List<dev.emi.emi.api.stack.EmiStack> stacks){for(var stack:stacks)inventory.put(stack,stack);} }
+                public final class EmiPlayerInventory {
+                    public java.util.Map<dev.emi.emi.api.stack.EmiStack,dev.emi.emi.api.stack.EmiStack> inventory=new java.util.LinkedHashMap<>();
+                    public EmiPlayerInventory(java.util.List<dev.emi.emi.api.stack.EmiStack> stacks){for(var stack:stacks)inventory.put(stack,stack);}
+                    public static EmiPlayerInventory of(net.minecraft.world.entity.player.Player player){return new EmiPlayerInventory(java.util.List.of());}
+                    public boolean canCraft(EmiRecipe recipe){return canCraft(recipe,1);}
+                    // Deliberately retain EMI's unchecked product so regression tests detect a missing guard.
+                    public boolean canCraft(EmiRecipe recipe,long amount){
+                        java.util.Map<dev.emi.emi.api.stack.EmiStack,Long> used=new java.util.LinkedHashMap<>();
+                        outer:for(var ingredient:recipe.getInputs()){
+                            if(ingredient.isEmpty())continue;
+                            for(var stack:ingredient.getEmiStacks()){
+                                long desired=stack.getAmount()*amount;
+                                if(inventory.containsKey(stack)){
+                                    var identity=inventory.get(stack);
+                                    long alreadyUsed=used.getOrDefault(identity,0L);
+                                    long available=identity.getAmount()-alreadyUsed;
+                                    if(available>=desired){used.put(identity,desired+alreadyUsed);continue outer;}
+                                }
+                            }
+                            return false;
+                        }
+                        return true;
+                    }
+                }
+                """),
+            Map.entry("com.google.common.collect.Maps", """
+                package com.google.common.collect;
+                public final class Maps {
+                    public static <K,V> java.util.HashMap<K,V> newHashMap(java.util.Map<? extends K,? extends V> source){return new java.util.HashMap<>(source);}
+                }
+                """),
+            Map.entry("dev.emi.emi.runtime.EmiFavorite", """
+                package dev.emi.emi.runtime;
+                import dev.emi.emi.api.recipe.EmiRecipe;
+                import dev.emi.emi.api.stack.EmiIngredient;
+                import dev.emi.emi.api.stack.EmiStack;
+                public class EmiFavorite implements EmiIngredient {
+                    private final EmiIngredient stack;
+                    private final EmiRecipe recipe;
+                    public EmiFavorite(EmiIngredient stack, EmiRecipe recipe) { this.stack=stack; this.recipe=recipe; }
+                    public EmiIngredient getStack() { return stack; }
+                    public EmiRecipe getRecipe() { return recipe; }
+                    public java.util.List<EmiStack> getEmiStacks() { return stack.getEmiStacks(); }
+                    public EmiIngredient copy() { return new EmiFavorite(stack.copy(),recipe); }
+                    public long getAmount() { return stack.getAmount(); }
+                    public EmiIngredient setAmount(long amount) { return this; }
+                    public float getChance() { return 1; }
+                    public EmiIngredient setChance(float chance) { return this; }
+                    public static final class Synthetic extends EmiFavorite {
+                        public final dev.emi.emi.api.recipe.EmiRecipe recipe;
+                        public final dev.emi.emi.api.stack.EmiIngredient ingredient;
+                        public final long batches,amount,total;
+                        public final int state;
+                        public Synthetic(dev.emi.emi.api.recipe.EmiRecipe recipe,long batches,long amount,long total,int state){super(recipe.getOutputs().get(0),recipe);this.recipe=recipe;this.ingredient=null;this.batches=batches;this.amount=amount;this.total=total;this.state=state;}
+                        public Synthetic(dev.emi.emi.api.stack.EmiIngredient ingredient,long amount,long total){super(ingredient,null);this.recipe=null;this.ingredient=ingredient;this.batches=0;this.amount=amount;this.total=total;this.state=0;}
+                    }
+                }
+                """),
+            Map.entry("dev.emi.emi.api.EmiInitRegistry", """
+                package dev.emi.emi.api;
+                public interface EmiInitRegistry {
+                    <T extends dev.emi.emi.api.stack.EmiIngredient> void addIngredientSerializer(
+                        Class<T> type, dev.emi.emi.api.stack.serializer.EmiIngredientSerializer<T> serializer);
+                }
+                """),
+            Map.entry("dev.emi.emi.runtime.EmiPersistentData", """
+                package dev.emi.emi.runtime;
+                public final class EmiPersistentData {
+                    public static java.io.File FILE = new java.io.File(System.getProperty("java.io.tmpdir"), "rf-emi-test.json");
+                    public static boolean fail;
+                    public static void save() {
+                        if (fail) return;
+                        try {
+                            var root = new com.google.gson.JsonObject();
+                            var array = new com.google.gson.JsonArray();
+                            for (var favorite : EmiFavorites.favorites) {
+                                var item = favorite.getStack();
+                                var cls = item.getClass();
+                                var id = cls.getDeclaredField("id"); id.setAccessible(true);
+                                var stack = new com.google.gson.JsonObject();
+                                stack.addProperty("id", (String)id.get(item));
+                                var entry = new com.google.gson.JsonObject();
+                                entry.add("stack", stack);
+                                array.add(entry);
+                            }
+                            root.add("favorites", array);
+                            // Model the save mixin before EMI opens the destination for writing.
+                            Class.forName("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks")
+                                .getMethod("addMigrationReceipt", com.google.gson.JsonObject.class).invoke(null, root);
+                            java.nio.file.Files.writeString(FILE.toPath(), new com.google.gson.Gson().toJson(root));
+                        } catch (Exception e) { throw new RuntimeException(e); }
+                    }
+                }
+                """),
+            Map.entry("dev.emi.emi.runtime.EmiFavorites", """
+                package dev.emi.emi.runtime;
+                public final class EmiFavorites {
+                    public static java.util.List<EmiFavorite.Synthetic> syntheticFavorites=new java.util.ArrayList<>();
+                    public static java.util.List<EmiFavorite> favorites=new java.util.ArrayList<>();
+                    // EMI 1.1.24 countRecipes traversal and accumulation, using the real fastutil maps.
+                    public static void countRecipes(it.unimi.dsi.fastutil.objects.Object2LongMap<dev.emi.emi.api.recipe.EmiRecipe> batches,
+                            it.unimi.dsi.fastutil.objects.Object2LongMap<dev.emi.emi.api.recipe.EmiRecipe> amounts,dev.emi.emi.bom.MaterialNode node){
+                        if(node.recipe instanceof dev.emi.emi.api.recipe.EmiResolutionRecipe){countRecipes(batches,amounts,node.children.get(0));return;}
+                        if(node.recipe!=null){
+                            long amount=node.neededBatches;
+                            if(batches.containsKey(node.recipe)){amount+=batches.getLong(node.recipe);batches.removeLong(node.recipe);}
+                            batches.put(node.recipe,amount);
+                            amount=node.totalNeeded;
+                            if(amounts.containsKey(node.recipe)){amount+=amounts.getLong(node.recipe);amounts.removeLong(node.recipe);}
+                            amounts.put(node.recipe,amount);
+                            for(var child:node.children)countRecipes(batches,amounts,child);
+                        }
+                    }
+                }
                 """),
             Map.entry("dev.emi.emi.bom.ProgressState", """
                 package dev.emi.emi.bom; public enum ProgressState { UNSTARTED, PARTIAL, COMPLETED }
@@ -189,13 +337,13 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 package dev.emi.emi.bom; public enum FoldState { DEFAULT, EXPANDED, COLLAPSED }
                 """),
             Map.entry("dev.emi.emi.bom.FlatMaterialCost", """
-                package dev.emi.emi.bom; public class FlatMaterialCost { public dev.emi.emi.api.stack.EmiIngredient ingredient; public long amount; public FlatMaterialCost(dev.emi.emi.api.stack.EmiIngredient ingredient,long amount){this.ingredient=ingredient;this.amount=amount;} }
+                package dev.emi.emi.bom; public class FlatMaterialCost { public dev.emi.emi.api.stack.EmiIngredient ingredient; public long amount; public FlatMaterialCost(dev.emi.emi.api.stack.EmiIngredient ingredient,long amount){this.ingredient=ingredient;this.amount=amount;} public long getEffectiveAmount(){return amount;} }
                 """),
             Map.entry("dev.emi.emi.bom.ChanceMaterialCost", """
-                package dev.emi.emi.bom; public final class ChanceMaterialCost extends FlatMaterialCost { public long minBatch; public float chance; public ChanceMaterialCost(dev.emi.emi.api.stack.EmiIngredient ingredient,long amount,float chance){super(ingredient,amount);this.chance=chance;} public void merge(long amount,float chance){this.amount+=amount;this.chance=chance;} public void minBatch(long value){minBatch=Math.max(minBatch,value);} }
+                package dev.emi.emi.bom; public class ChanceMaterialCost extends FlatMaterialCost { public long minBatch=1; public float chance; public ChanceMaterialCost(dev.emi.emi.api.stack.EmiIngredient ingredient,long amount,float chance){super(ingredient,amount);this.chance=chance;} public void merge(long amount,float chance){long sum=this.amount+amount;this.chance=(this.chance*this.amount+chance*amount)/sum;this.amount+=amount;} public void minBatch(long value){minBatch=Math.max(minBatch,value);} public long getEffectiveAmount(){return Math.max(minBatch,Math.round(amount*chance));} }
                 """),
             Map.entry("dev.emi.emi.bom.TreeCost", """
-                package dev.emi.emi.bom; public final class TreeCost { public java.util.Map<dev.emi.emi.api.stack.EmiIngredient,FlatMaterialCost> costs=new java.util.LinkedHashMap<>(); public java.util.Map<dev.emi.emi.api.stack.EmiIngredient,ChanceMaterialCost> chanceCosts=new java.util.LinkedHashMap<>(); public java.util.Map<dev.emi.emi.api.stack.EmiStack,FlatMaterialCost> remainders=new java.util.LinkedHashMap<>(); public java.util.Map<dev.emi.emi.api.stack.EmiStack,ChanceMaterialCost> chanceRemainders=new java.util.LinkedHashMap<>(); }
+                package dev.emi.emi.bom; public final class TreeCost { public java.util.Map<dev.emi.emi.api.stack.EmiIngredient,FlatMaterialCost> costs=new java.util.LinkedHashMap<>(); public java.util.Map<dev.emi.emi.api.stack.EmiIngredient,ChanceMaterialCost> chanceCosts=new java.util.LinkedHashMap<>(); public java.util.Map<dev.emi.emi.api.stack.EmiStack,FlatMaterialCost> remainders=new java.util.LinkedHashMap<>(); public java.util.Map<dev.emi.emi.api.stack.EmiStack,ChanceMaterialCost> chanceRemainders=new java.util.LinkedHashMap<>(); public long gcd(long a,long b){return b==0?a:gcd(b,a%b);} }
                 """),
             Map.entry("dev.emi.emi.bom.MaterialNode", """
                 package dev.emi.emi.bom;
@@ -203,7 +351,38 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 """),
             Map.entry("dev.emi.emi.bom.MaterialTree", """
                 package dev.emi.emi.bom;
-                public class MaterialTree { public MaterialNode goal; public TreeCost cost=new TreeCost(); public java.util.Map<dev.emi.emi.api.stack.EmiIngredient,dev.emi.emi.api.recipe.EmiRecipe> resolutions=new java.util.LinkedHashMap<>(); public long batches=1; public MaterialTree(dev.emi.emi.api.recipe.EmiRecipe recipe){goal=new MaterialNode(recipe.getOutputs().get(0));goal.defineRecipe(recipe);} public void addResolution(dev.emi.emi.api.stack.EmiIngredient ingredient,dev.emi.emi.api.recipe.EmiRecipe recipe){resolutions.put(ingredient,recipe);} public void recalculate(){} }
+                public class MaterialTree {
+                    public MaterialNode goal;
+                    public TreeCost cost=new TreeCost();
+                    public java.util.Map<dev.emi.emi.api.stack.EmiIngredient,dev.emi.emi.api.recipe.EmiRecipe> resolutions=new java.util.LinkedHashMap<>();
+                    public long batches=1;
+                    public MaterialTree(dev.emi.emi.api.recipe.EmiRecipe recipe) {
+                        goal = new MaterialNode(recipe.getOutputs().get(0));
+                        goal.defineRecipe(recipe);
+                    }
+                    public void addResolution(dev.emi.emi.api.stack.EmiIngredient ingredient, dev.emi.emi.api.recipe.EmiRecipe recipe) {
+                        resolutions.put(ingredient, recipe);
+                        if (ingredient.equals(goal.ingredient) && recipe != null) {
+                            goal.defineRecipe(recipe);
+                            goal.amount = ingredient.getAmount();
+                        }
+                        recalculate();
+                    }
+                    public void recalculate() {
+                        recalculate(goal, goal.recipe, new java.util.HashSet<>());
+                    }
+                    private void recalculate(MaterialNode node, dev.emi.emi.api.recipe.EmiRecipe recipe,
+                            java.util.Set<dev.emi.emi.api.recipe.EmiRecipe> active) {
+                        if (recipe == null || !active.add(recipe)) {
+                            return;
+                        }
+                        node.defineRecipe(recipe);
+                        for (MaterialNode child : node.children) {
+                            recalculate(child, resolutions.get(child.ingredient), active);
+                        }
+                        active.remove(recipe);
+                    }
+                }
                 """),
             Map.entry("dev.emi.emi.bom.BoM", """
                 package dev.emi.emi.bom; public final class BoM { public static MaterialTree tree; public static boolean craftingMode; public static void setGoal(dev.emi.emi.api.recipe.EmiRecipe recipe){tree=new MaterialTree(recipe);craftingMode=false;} }
@@ -254,10 +433,60 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 package dev.emi.emi.api.stack.serializer; public interface EmiIngredientSerializer<T extends dev.emi.emi.api.stack.EmiIngredient> { public static com.google.gson.JsonElement getSerialized(dev.emi.emi.api.stack.EmiIngredient value){if(value==null||value.isEmpty())return null;var stack=value.getEmiStacks().get(0);var object=new com.google.gson.JsonObject();object.addProperty("stack",stack.toString());return object;} public static dev.emi.emi.api.stack.EmiIngredient getDeserialized(com.google.gson.JsonElement value){if(value==null||!value.isJsonObject())return dev.emi.emi.api.stack.EmiStack.EMPTY;String encoded=value.getAsJsonObject().get("stack").getAsString();int split=encoded.lastIndexOf('x');if(split<0)return dev.emi.emi.api.stack.EmiStack.EMPTY;return new dev.emi.emi.api.stack.EmiStack(encoded.substring(0,split),Long.parseLong(encoded.substring(split+1)));} }
                 """),
             Map.entry("dev.emi.emi.screen.EmiScreenManager", """
-                package dev.emi.emi.screen; public final class EmiScreenManager { public static final Search search=new Search(); public static final class Search { public void setValue(String value){} } }
+                package dev.emi.emi.screen;
+                import java.util.List;
+                import java.util.function.Supplier;
+                import dev.emi.emi.api.stack.EmiIngredient;
+                import dev.emi.emi.api.widget.Bounds;
+                import dev.emi.emi.config.SidebarPages;
+                import dev.emi.emi.config.SidebarSide;
+                import dev.emi.emi.config.SidebarType;
+                public final class EmiScreenManager {
+                    public static final Search search=new Search();
+                    public static void repopulatePanels(SidebarType type){}
+                    public static final class Search { public void setValue(String value){} }
+                    public static class SidebarPanel {
+                        public ScreenSpace space;
+                        protected List<ScreenSpace> spaces;
+                        public SidebarPanel(SidebarSide side, SidebarPages pages) {}
+                        public boolean isSearch() { return false; }
+                        public boolean supportsType(SidebarType type) { return false; }
+                        public void setType(SidebarType type) {}
+                        public void cycleType(int amount) {}
+                        protected void setSpaces(ScreenSpace space, List<ScreenSpace> spaces) {
+                            this.space=space; this.spaces=spaces;
+                        }
+                    }
+                    public static class ScreenSpace {
+                        public ScreenSpace(int x, int y, int columns, int rows, boolean rtl, List<Bounds> exclusion,
+                                Supplier<SidebarType> type, boolean search) {}
+                        public List<? extends EmiIngredient> getStacks() { return List.of(); }
+                    }
+                }
+                """),
+            Map.entry("dev.emi.emi.api.widget.Bounds", """
+                package dev.emi.emi.api.widget; public class Bounds {}
+                """),
+            Map.entry("dev.emi.emi.config.SidebarSide", """
+                package dev.emi.emi.config; public enum SidebarSide { LEFT }
+                """),
+            Map.entry("dev.emi.emi.config.SidebarSettings", """
+                package dev.emi.emi.config; public enum SidebarSettings { LEFT }
+                """),
+            Map.entry("dev.emi.emi.config.SidebarPages", """
+                package dev.emi.emi.config;
+                public record SidebarPages(java.util.List<SidebarPage> pages, SidebarSettings settings) {
+                    public record SidebarPage(SidebarType type) {}
+                }
+                """),
+            Map.entry("dev.emi.emi.config.SidebarType", """
+                package dev.emi.emi.config; public enum SidebarType {
+                    EMPTY, FAVORITES, RECIPEFOREST_ROOTS;
+                    public static SidebarType fromName(String name) { return RECIPEFOREST_ROOTS; }
+                }
                 """),
             Map.entry("org.slf4j.Logger", """
-                package org.slf4j; public interface Logger { default void warn(String message,Object arg){} default void warn(String message,Throwable error){} default void error(String message,Object first,Object second){} }
+                package org.slf4j; public interface Logger { default void warn(String message,Object arg){} default void warn(String message,Throwable error){} default void error(String message,Object first,Object second){} default void error(String message,Throwable error){} }
                 """),
             Map.entry("io.github.mango_clark.emirecipeforest.Constants", """
                 package io.github.mango_clark.emirecipeforest; public final class Constants { public static final org.slf4j.Logger LOG=new org.slf4j.Logger(){}; }

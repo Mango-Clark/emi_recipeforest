@@ -1,0 +1,259 @@
+name: Snapshot
+
+on:
+  workflow_dispatch:
+    inputs:
+      minecraft:
+        description: Minecraft version to build
+        type: choice
+        required: true
+        default: "1.21.1"
+        options:
+          - "1.21.1"
+          - "1.20.1"
+          - both
+      version:
+        description: Next release version without the v prefix (for example, 0.1.1)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snapshot
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Resolve snapshot targets
+        id: targets
+        shell: bash
+        env:
+          MINECRAFT: ${{ inputs.minecraft }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/heads/1.21 ]]; then
+            echo "Run Snapshot from the 1.21 branch." >&2
+            exit 1
+          fi
+          if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Enter the next version as X.Y.Z without a v prefix." >&2
+            exit 1
+          fi
+          stable_tag="$(git ls-remote --refs origin "refs/tags/v$VERSION")"
+          if [[ -n "$stable_tag" ]]; then
+            echo "Stable tag v$VERSION already exists." >&2
+            exit 1
+          fi
+
+          targets=()
+          case "$MINECRAFT" in
+            1.21.1|1.20.1|both) ;;
+            *) echo "Unsupported Minecraft selection: $MINECRAFT" >&2; exit 1 ;;
+          esac
+          if [[ "$MINECRAFT" != "1.20.1" ]]; then
+            targets+=("$(jq -cn --arg sha "$GITHUB_SHA" \
+              '{minecraft:"1.21.1", java:"21", loaders:"fabric neoforge", sha:$sha}')")
+          fi
+          if [[ "$MINECRAFT" != "1.21.1" ]]; then
+            legacy_ref="$(git ls-remote --refs origin refs/heads/1.20)"
+            legacy_sha="${legacy_ref%%$'\t'*}"
+            if [[ ! "$legacy_sha" =~ ^[a-f0-9]{40}$ ]]; then
+              echo "Could not resolve the 1.20 branch." >&2
+              exit 1
+            fi
+            targets+=("$(jq -cn --arg sha "$legacy_sha" \
+              '{minecraft:"1.20.1", java:"17", loaders:"fabric forge", sha:$sha}')")
+          fi
+          echo "matrix=$(printf '%s\n' "${targets[@]}" | jq -cs '{include:.}')" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build Minecraft ${{ matrix.minecraft }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    env:
+      SOURCE_SHA: ${{ matrix.sha }}
+      MINECRAFT: ${{ matrix.minecraft }}
+      LOADERS: ${{ matrix.loaders }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: gradle
+
+      - name: Build and stage installable jars
+        shell: bash
+        run: |
+          set -euo pipefail
+          snapshot_version="$VERSION-snapshot.g${SOURCE_SHA:0:7}"
+          bash ./gradlew build --no-daemon "-Pversion=$snapshot_version"
+          mkdir -p dist
+          for loader in $LOADERS; do
+            mapfile -t jars < <(
+              find "$loader/build/libs" -maxdepth 1 -type f -name '*.jar' \
+                ! -name '*-sources.jar' ! -name '*-javadoc.jar' -print
+            )
+            if [[ "${#jars[@]}" -ne 1 ]]; then
+              echo "Expected one installable $loader jar, found ${#jars[@]}." >&2
+              exit 1
+            fi
+            cp "${jars[0]}" "dist/emi_recipeforest-${snapshot_version}+${MINECRAFT}+${loader}.jar"
+          done
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: snapshot-${{ matrix.minecraft }}
+          path: dist/*.jar
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  publish:
+    name: Publish Minecraft ${{ matrix.minecraft }} snapshot
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: ${{ matrix.sha }}
+      MINECRAFT: ${{ matrix.minecraft }}
+      LOADERS: ${{ matrix.loaders }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ matrix.sha }}
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: snapshot-${{ matrix.minecraft }}
+          path: dist
+
+      - name: Update GitHub pre-release
+        shell: bash
+        run: |
+          set -euo pipefail
+          short_sha="${SOURCE_SHA:0:7}"
+          snapshot_version="$VERSION-snapshot.g$short_sha"
+          tag="snapshot-$MINECRAFT"
+          tag_ref="refs/tags/$tag"
+          title="$MINECRAFT · $VERSION SNAPSHOT $short_sha"
+          release_api="repos/$GITHUB_REPOSITORY/releases"
+          assets=()
+          for loader in $LOADERS; do
+            file="dist/emi_recipeforest-${snapshot_version}+${MINECRAFT}+${loader}.jar"
+            test -s "$file"
+            assets+=("$file")
+          done
+
+          stable_tag="$(git ls-remote --refs origin "refs/tags/v$VERSION")"
+          if [[ -n "$stable_tag" ]]; then
+            echo "Stable tag v$VERSION already exists." >&2
+            exit 1
+          fi
+
+          release="$(gh api --paginate "$release_api" | jq -cs --arg tag "$tag" \
+            '[.[][] | select(.tag_name == $tag)] | first // empty')"
+          if [[ -n "$release" ]] && ! jq -e '.prerelease and (.immutable != true)' <<< "$release" >/dev/null; then
+            echo "$tag must be a mutable GitHub pre-release." >&2
+            exit 1
+          fi
+
+          remote_tag="$(git ls-remote --refs origin "$tag_ref")"
+          old_sha="${remote_tag%%$'\t'*}"
+          if [[ -z "$release" ]]; then
+            if [[ -z "$old_sha" ]]; then
+              git push "--force-with-lease=$tag_ref:" origin "$SOURCE_SHA:$tag_ref"
+              old_sha="$SOURCE_SHA"
+            elif [[ "$old_sha" != "$SOURCE_SHA" ]]; then
+              echo "$tag already points to $old_sha without a matching pre-release." >&2
+              exit 1
+            fi
+            gh release create "$tag" --verify-tag --draft --prerelease --latest=false --title "$title" --notes ""
+            release="$(gh release view "$tag" --json databaseId | jq '{id:.databaseId}')"
+          fi
+
+          asset_api="$release_api/$(jq -r '.id' <<< "$release")/assets"
+          active_version="$(jq -r '.body // ""' <<< "$release" | sed -n 's/^Test build: `\(.*\)`$/\1/p')"
+          already_published=false
+          if [[ "$active_version" == "$snapshot_version" && "$old_sha" == "$SOURCE_SHA" ]]; then
+            already_published=true
+          fi
+          for file in "${assets[@]}"; do
+            name="${file##*/}"
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            remote_assets="$(gh api --paginate "$asset_api" | jq -cs 'add')"
+            existing="$(jq -c --arg name "$name" '.[] | select(.name == $name)' <<< "$remote_assets")"
+            if [[ -z "$existing" ]]; then
+              gh release upload "$tag" "$file"
+            elif [[ "$already_published" == true ]] \
+              && jq -e '.state == "uploaded" and (.digest | strings | startswith("sha256:"))' <<< "$existing" >/dev/null; then
+              # A fresh dispatch of an already published source can rebuild with different timestamps.
+              continue
+            elif ! jq -e --arg digest "$digest" '.state == "uploaded" and .digest == $digest' <<< "$existing" >/dev/null; then
+              if [[ "$active_version" == "$snapshot_version" ]] && jq -e '.state == "uploaded"' <<< "$existing" >/dev/null; then
+                echo "Refusing to overwrite the active snapshot asset $name." >&2
+                exit 1
+              fi
+              gh api --method DELETE "$release_api/assets/$(jq -r '.id' <<< "$existing")"
+              gh release upload "$tag" "$file"
+            fi
+            if ! gh api --paginate "$asset_api" | jq -es --arg name "$name" --arg digest "$digest" \
+              'any(.[][]; .name == $name and .digest == $digest and .state == "uploaded")' >/dev/null; then
+              echo "Uploaded snapshot asset $name did not match the build." >&2
+              exit 1
+            fi
+          done
+
+          if [[ "$old_sha" != "$SOURCE_SHA" ]]; then
+            git push "--force-with-lease=$tag_ref:$old_sha" origin "$SOURCE_SHA:$tag_ref"
+          fi
+          if [[ "$already_published" == false ]]; then
+            {
+              echo "Minecraft $MINECRAFT · $LOADERS"
+              echo
+              printf 'Test build: `%s`\n' "$snapshot_version"
+              echo "Source: [$SOURCE_SHA]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$SOURCE_SHA)"
+              echo "Build: [GitHub Actions run $GITHUB_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+            } > snapshot-notes.md
+            gh release edit "$tag" --draft=false --prerelease --latest=false \
+              --title "$title" --notes-file snapshot-notes.md
+          fi
+
+          stale_assets="$(gh api --paginate "$asset_api" | jq -rs --arg version "$snapshot_version" \
+            --arg minecraft "$MINECRAFT" --arg loaders "$LOADERS" '
+              .[][] | (.name | split("+")) as $parts |
+              select(($parts | length) == 3 and $parts[1] == $minecraft) |
+              select($parts[0] | test("^emi_recipeforest-[0-9]+[.][0-9]+[.][0-9]+-snapshot[.]g[a-f0-9]{7}$")) |
+              select($parts[0] != ("emi_recipeforest-" + $version)) |
+              select(any($loaders | split(" ")[]; (. + ".jar") == $parts[2])) | .id
+            ')"
+          while IFS= read -r asset_id; do
+            if [[ -n "$asset_id" ]]; then
+              gh api --method DELETE "$release_api/assets/$asset_id"
+            fi
+          done <<< "$stale_assets"

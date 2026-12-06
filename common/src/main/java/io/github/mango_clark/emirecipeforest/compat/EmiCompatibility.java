@@ -1,5 +1,15 @@
 package io.github.mango_clark.emirecipeforest.compat;
 
+import static io.github.mango_clark.emirecipeforest.compat.MinecraftNames.INTERMEDIARY_CHILDREN;
+import static io.github.mango_clark.emirecipeforest.compat.MinecraftNames.INTERMEDIARY_INIT;
+import static io.github.mango_clark.emirecipeforest.compat.MinecraftNames.INTERMEDIARY_KEY_PRESSED;
+import static io.github.mango_clark.emirecipeforest.compat.MinecraftNames.INTERMEDIARY_KEY_RELEASED;
+import static io.github.mango_clark.emirecipeforest.compat.MinecraftNames.INTERMEDIARY_MOUSE_CLICKED;
+import static io.github.mango_clark.emirecipeforest.compat.MinecraftNames.INTERMEDIARY_ON_CLOSE;
+import static io.github.mango_clark.emirecipeforest.compat.MinecraftNames.INTERMEDIARY_RENDER;
+import static io.github.mango_clark.emirecipeforest.compat.MinecraftNames.runtimeDescriptor;
+import static io.github.mango_clark.emirecipeforest.compat.MinecraftNames.runtimeMethod;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
@@ -17,6 +27,7 @@ import dev.emi.emi.bom.TreeCost;
 import io.github.mango_clark.emirecipeforest.platform.Services;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
@@ -89,6 +100,10 @@ public final class EmiCompatibility {
      */
     public static void validateTargetOrThrow(String targetClassName, ClassNode targetClass) {
         validateVersionOrThrow();
+        validateTarget(targetClassName, targetClass, currentVersion());
+    }
+
+    static void validateTarget(String targetClassName, ClassNode targetClass, String version) {
         List<String> missing = new ArrayList<>();
         switch (targetClassName) {
             case "dev.emi.emi.bom.BoM" -> {
@@ -113,8 +128,8 @@ public final class EmiCompatibility {
             }
             case "dev.emi.emi.widget.RecipeButtonWidget" -> {
                 requireProtectedField(targetClass, "recipe", "Ldev/emi/emi/api/recipe/EmiRecipe;", false, missing);
-                requireMethod(targetClass, "render", "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V", false, missing);
-                requireFieldAccesses(targetClass, "render", "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V",
+                requireMethod(targetClass, runtimeMethod("render", INTERMEDIARY_RENDER), "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V", false, missing);
+                requireFieldAccesses(targetClass, runtimeMethod("render", INTERMEDIARY_RENDER), "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V",
                         Opcodes.GETSTATIC, "dev/emi/emi/EmiRenderHelper", "BUTTONS",
                         "Lnet/minecraft/resources/ResourceLocation;", 1, missing);
             }
@@ -123,14 +138,30 @@ public final class EmiCompatibility {
                 requireMethod(targetClass, "reload", "()V", true, missing);
                 requireMethod(targetClass, "isLoaded", "()Z", true, missing);
             }
-            case "dev.emi.emi.runtime.EmiFavorites" -> requireMethod(targetClass, "updateSynthetic",
-                    "(Ldev/emi/emi/api/recipe/EmiPlayerInventory;)V", true, missing);
+            case "dev.emi.emi.runtime.EmiReloadManager$ReloadWorker" -> {
+                requireMethod(targetClass, "run", "()V", false, missing);
+                requireReloadWorkerCompletion(targetClass, missing);
+            }
+            case "dev.emi.emi.runtime.EmiFavorites" -> {
+                requireMethod(targetClass, "updateSynthetic",
+                        "(Ldev/emi/emi/api/recipe/EmiPlayerInventory;)V", true, missing);
+                requireMethod(targetClass, "addFavorite",
+                        "(Ldev/emi/emi/api/stack/EmiIngredient;Ldev/emi/emi/api/recipe/EmiRecipe;)V", true, missing);
+                requireMethod(targetClass, "addFavoriteAt",
+                        "(Ldev/emi/emi/api/stack/EmiIngredient;I)V", true, missing);
+            }
+            case "dev.emi.emi.runtime.EmiFavorite" -> requireDeclaredMethod(targetClass, "strictEquals",
+                    "(Ldev/emi/emi/api/stack/EmiIngredient;)Z", false, missing);
             case "dev.emi.emi.runtime.EmiSidebars" -> requireMethod(targetClass, "getStacks",
                     "(Ldev/emi/emi/config/SidebarType;)Ljava/util/List;", true, missing);
             case "dev.emi.emi.screen.widget.EmiSearchWidget" ->
-                    requireMethod(targetClass, "keyPressed", "(III)Z", false, missing);
-            case "dev.emi.emi.screen.widget.config.ConfigEntryWidget" -> requireMethod(targetClass, "render",
-                    "(Lnet/minecraft/client/gui/GuiGraphics;IIIIIIIZF)V", false, missing);
+                    requireMethod(targetClass, runtimeMethod("keyPressed", INTERMEDIARY_KEY_PRESSED), "(III)Z", false, missing);
+            case "dev.emi.emi.screen.widget.config.ConfigEntryWidget" -> {
+                requireField(targetClass, "group", "Ldev/emi/emi/config/EmiConfig$ConfigGroup;", false, missing);
+                requireField(targetClass, "endGroup", "Z", false, missing);
+                requireMethod(targetClass, "render",
+                        "(Lnet/minecraft/client/gui/GuiGraphics;IIIIIIIZF)V", false, missing);
+            }
             case "dev.emi.emi.screen.widget.config.EmiBindWidget" -> requirePrivateField(targetClass, "bind",
                     "Ldev/emi/emi/input/EmiBind;", false, missing);
             case "dev.emi.emi.screen.ConfigScreen" -> {
@@ -138,7 +169,7 @@ public final class EmiCompatibility {
                 requireField(targetClass, "activeBind", "Ldev/emi/emi/input/EmiBind;", false, missing);
                 requirePrivateField(targetClass, "search",
                         "Ldev/emi/emi/screen/widget/config/ConfigSearch;", false, missing);
-                requireProtectedMethod(targetClass, "init", "()V", false, missing);
+                requireProtectedMethod(targetClass, runtimeMethod("init", INTERMEDIARY_INIT), "()V", false, missing);
                 requirePrivateMethod(targetClass, "addJumpButtons", "()V", false, missing);
                 requireField(targetClass, "originalConfig", "Ljava/lang/String;", false, missing);
                 requireField(targetClass, "resetButton", "Lnet/minecraft/client/gui/components/Button;", false,
@@ -146,16 +177,16 @@ public final class EmiCompatibility {
                 requireMethod(targetClass, "jump", "(Ljava/lang/String;)V", false, missing);
                 requireMethod(targetClass, "updateChanges", "()V", false, missing);
                 requireVariableStores(targetClass, "updateChanges", "()V", 3, 1, missing);
-                requireMethod(targetClass, "mouseClicked", "(DDI)Z", false, missing);
-                requireMethod(targetClass, "keyPressed", "(III)Z", false, missing);
-                requireMethod(targetClass, "keyReleased", "(III)Z", false, missing);
+                requireMethod(targetClass, runtimeMethod("mouseClicked", INTERMEDIARY_MOUSE_CLICKED), "(DDI)Z", false, missing);
+                requireMethod(targetClass, runtimeMethod("keyPressed", INTERMEDIARY_KEY_PRESSED), "(III)Z", false, missing);
+                requireMethod(targetClass, runtimeMethod("keyReleased", INTERMEDIARY_KEY_RELEASED), "(III)Z", false, missing);
                 requireNewInstructions(targetClass, "addJumpButtons", "()V",
                         "dev/emi/emi/screen/widget/config/ConfigJumpButton", 1, missing);
                 requireMethodInvocations(targetClass, "addJumpButtons", "()V", Opcodes.INVOKEVIRTUAL,
                         "dev/emi/emi/screen/widget/config/ListWidget", "getLogicalHeight", "()I", 2, missing);
-                requireMethodInvocations(targetClass, "init", "()V", Opcodes.INVOKEVIRTUAL,
+                requireMethodInvocations(targetClass, runtimeMethod("init", INTERMEDIARY_INIT), "()V", Opcodes.INVOKEVIRTUAL,
                         "dev/emi/emi/screen/ConfigScreen", "addJumpButtons", "()V", 1, missing);
-                requireMethodInvocations(targetClass, "init", "()V", Opcodes.INVOKESTATIC,
+                requireMethodInvocations(targetClass, runtimeMethod("init", INTERMEDIARY_INIT), "()V", Opcodes.INVOKESTATIC,
                         "dev/emi/emi/EmiPort", "newButton",
                         "(IIIILnet/minecraft/network/chat/Component;"
                                 + "Lnet/minecraft/client/gui/components/Button$OnPress;)"
@@ -166,11 +197,11 @@ public final class EmiCompatibility {
                 requireMethod(targetClass, "<init>",
                         "(Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;Ljava/util/Map;)V",
                         false, missing);
-                requireMethod(targetClass, "onClose", "()V", false, missing);
-                requireMethod(targetClass, "keyPressed", "(III)Z", false, missing);
+                requireMethod(targetClass, runtimeMethod("onClose", INTERMEDIARY_ON_CLOSE), "()V", false, missing);
+                requireMethod(targetClass, runtimeMethod("keyPressed", INTERMEDIARY_KEY_PRESSED), "(III)Z", false, missing);
                 requireField(targetClass, "resolve", "Ldev/emi/emi/api/stack/EmiIngredient;", true, missing);
                 requirePrivateField(targetClass, "currentPage", "Ljava/util/List;", false, missing);
-                requireMethodInvocations(targetClass, "keyPressed", "(III)Z", Opcodes.INVOKESTATIC,
+                requireMethodInvocations(targetClass, runtimeMethod("keyPressed", INTERMEDIARY_KEY_PRESSED), "(III)Z", Opcodes.INVOKESTATIC,
                         "dev/emi/emi/screen/EmiScreenManager", "recipeInteraction",
                         "(Ldev/emi/emi/api/recipe/EmiRecipe;Ljava/util/function/Function;)Z", 1, missing);
             }
@@ -183,6 +214,16 @@ public final class EmiCompatibility {
                 requirePrivateMethod(targetClass, "push", "()V", true, missing);
             }
             case "dev.emi.emi.screen.EmiScreenManager" -> {
+                requirePrivateField(targetClass, "panels", "Ljava/util/List;", true, missing);
+                requirePrivateField(targetClass, "lastExclusion", "Ljava/util/List;", true, missing);
+                requireMethod(targetClass, "recalculate", "()V", true, missing);
+                requirePrivateMethod(targetClass, "updateSidebarButtons", "()V", true, missing);
+                requirePrivateMethod(targetClass, "renderDraggedStack",
+                        "(Ldev/emi/emi/runtime/EmiDrawContext;IIFLdev/emi/emi/screen/EmiScreenBase;)V", true, missing);
+                requireMethod(targetClass, "getHoveredPanel",
+                        "(II)Ldev/emi/emi/screen/EmiScreenManager$SidebarPanel;", true, missing);
+                requireMethod(targetClass, "getHoveredSpace",
+                        "(II)Ldev/emi/emi/screen/EmiScreenManager$ScreenSpace;", true, missing);
                 requireMethod(targetClass, "keyPressed", "(III)Z", true, missing);
                 requireMethod(targetClass, "genericInteraction", "(Ljava/util/function/Function;)Z", true, missing);
                 requireMethod(targetClass, "stackInteraction",
@@ -205,13 +246,20 @@ public final class EmiCompatibility {
                 requireMethodInvocations(targetClass, "genericInteraction", "(Ljava/util/function/Function;)Z",
                         Opcodes.INVOKESTATIC, "dev/emi/emi/api/EmiApi", "viewRecipeTree", "()V", 1, missing);
             }
+            case "dev.emi.emi.screen.widget.SidebarButtonWidget" -> {
+                requirePrivateField(targetClass, "panel", "Ldev/emi/emi/screen/EmiScreenManager$SidebarPanel;", false, missing);
+                requireMethod(targetClass, "<init>",
+                        "(IIIILdev/emi/emi/screen/EmiScreenManager$SidebarPanel;)V", false, missing);
+                requireProtectedMethod(targetClass, "getU", "(II)I", false, missing);
+                requireProtectedMethod(targetClass, "getV", "(II)I", false, missing);
+            }
             case "dev.emi.emi.runtime.EmiPersistentData" ->
                     requireMethod(targetClass, "load", "()V", true, missing);
             default -> missing.add("registered target " + targetClassName.replace('.', '/'));
         }
 
         if (!missing.isEmpty()) {
-            throw incompatibleContracts(currentVersion(), "target " + targetClassName, missing);
+            throw incompatibleContracts(version, "target " + targetClassName, missing);
         }
     }
 
@@ -284,6 +332,11 @@ public final class EmiCompatibility {
 
     private static void requireMethod(ClassNode owner, String name, String descriptor, boolean requireStatic,
             List<String> missing) {
+        requireDeclaredMethod(owner, name, runtimeDescriptor(descriptor), requireStatic, missing);
+    }
+
+    private static void requireDeclaredMethod(ClassNode owner, String name, String descriptor, boolean requireStatic,
+            List<String> missing) {
         if (hasPublicMethod(owner, name, descriptor, requireStatic)) {
             return;
         }
@@ -292,6 +345,7 @@ public final class EmiCompatibility {
 
     private static void requireProtectedMethod(ClassNode owner, String name, String descriptor,
             boolean requireStatic, List<String> missing) {
+        descriptor = runtimeDescriptor(descriptor);
         if (owner != null) {
             for (MethodNode method : owner.methods) {
                 int visibility = method.access & (Opcodes.ACC_PUBLIC | Opcodes.ACC_PROTECTED | Opcodes.ACC_PRIVATE);
@@ -307,6 +361,7 @@ public final class EmiCompatibility {
 
     private static void requirePrivateMethod(ClassNode owner, String name, String descriptor,
             boolean requireStatic, List<String> missing) {
+        descriptor = runtimeDescriptor(descriptor);
         if (owner != null) {
             for (MethodNode method : owner.methods) {
                 int visibility = method.access & (Opcodes.ACC_PUBLIC | Opcodes.ACC_PROTECTED | Opcodes.ACC_PRIVATE);
@@ -349,6 +404,8 @@ public final class EmiCompatibility {
     private static void requireMethodInvocations(ClassNode owner, String methodName, String methodDescriptor,
             int opcode, String targetOwner, String targetName, String targetDescriptor, int expectedCount,
             List<String> missing) {
+        methodDescriptor = runtimeDescriptor(methodDescriptor);
+        targetDescriptor = runtimeDescriptor(targetDescriptor);
         if (owner != null) {
             for (MethodNode method : owner.methods) {
                 if (!method.name.equals(methodName) || !method.desc.equals(methodDescriptor)) {
@@ -405,6 +462,8 @@ public final class EmiCompatibility {
     private static void requireFieldAccesses(ClassNode owner, String methodName, String methodDescriptor,
             int opcode, String targetOwner, String targetName, String targetDescriptor, int expectedCount,
             List<String> missing) {
+        methodDescriptor = runtimeDescriptor(methodDescriptor);
+        targetDescriptor = runtimeDescriptor(targetDescriptor);
         if (owner != null) {
             for (MethodNode method : owner.methods) {
                 if (!method.name.equals(methodName) || !method.desc.equals(methodDescriptor)) {
@@ -432,8 +491,39 @@ public final class EmiCompatibility {
                 + " field accesses");
     }
 
+    private static void requireReloadWorkerCompletion(ClassNode owner, List<String> missing) {
+        if (owner != null) {
+            for (MethodNode method : owner.methods) {
+                if (!method.name.equals("run") || !method.desc.equals("()V")) {
+                    continue;
+                }
+                List<AbstractInsnNode> instructions = new ArrayList<>();
+                for (var instruction : method.instructions) {
+                    if (instruction.getOpcode() >= 0) {
+                        instructions.add(instruction);
+                    }
+                }
+                long returns = instructions.stream().filter(instruction -> instruction.getOpcode() == Opcodes.RETURN)
+                        .count();
+                int size = instructions.size();
+                if (returns == 1 && size >= 3 && instructions.get(size - 1).getOpcode() == Opcodes.RETURN
+                        && instructions.get(size - 2) instanceof FieldInsnNode field
+                        && field.getOpcode() == Opcodes.PUTSTATIC
+                        && field.owner.equals("dev/emi/emi/runtime/EmiReloadManager")
+                        && field.name.equals("thread") && field.desc.equals("Ljava/lang/Thread;")
+                        && instructions.get(size - 3).getOpcode() == Opcodes.ACONST_NULL) {
+                    return;
+                }
+                break;
+            }
+        }
+        missing.add((owner == null ? "<missing-class>" : owner.name)
+                + ".run()V single return immediately after clearing EmiReloadManager.thread");
+    }
+
     private static void requireField(ClassNode owner, String name, String descriptor, boolean requireStatic,
             List<String> missing) {
+        descriptor = runtimeDescriptor(descriptor);
         if (hasPublicField(owner, name, descriptor, requireStatic)) {
             return;
         }
@@ -442,6 +532,7 @@ public final class EmiCompatibility {
 
     private static void requirePrivateField(ClassNode owner, String name, String descriptor, boolean requireStatic,
             List<String> missing) {
+        descriptor = runtimeDescriptor(descriptor);
         if (owner != null) {
             for (FieldNode field : owner.fields) {
                 int visibility = field.access & (Opcodes.ACC_PUBLIC | Opcodes.ACC_PROTECTED | Opcodes.ACC_PRIVATE);
@@ -458,6 +549,7 @@ public final class EmiCompatibility {
 
     private static void requireProtectedField(ClassNode owner, String name, String descriptor, boolean requireStatic,
             List<String> missing) {
+        descriptor = runtimeDescriptor(descriptor);
         if (owner != null) {
             for (FieldNode field : owner.fields) {
                 int visibility = field.access & (Opcodes.ACC_PUBLIC | Opcodes.ACC_PROTECTED | Opcodes.ACC_PRIVATE);
@@ -520,6 +612,7 @@ public final class EmiCompatibility {
             List<String> missing = new ArrayList<>();
             ClassNode materialNode = readClass("dev/emi/emi/bom/MaterialNode", missing);
             ClassNode treeCost = readClass("dev/emi/emi/bom/TreeCost", missing);
+            ClassNode chanceCost = readClass("dev/emi/emi/bom/ChanceMaterialCost", missing);
             ClassNode synthetic = readClass("dev/emi/emi/runtime/EmiFavorite$Synthetic", missing);
             ClassNode bomScreen = readClass("dev/emi/emi/screen/BoMScreen", missing);
             ClassNode sizedButton = readClass("dev/emi/emi/screen/widget/SizedButtonWidget", missing);
@@ -527,6 +620,7 @@ public final class EmiCompatibility {
             ClassNode materialTree = readClass("dev/emi/emi/bom/MaterialTree", missing);
             ClassNode recipeScreen = readClass("dev/emi/emi/screen/RecipeScreen", missing);
             ClassNode reloadManager = readClass("dev/emi/emi/runtime/EmiReloadManager", missing);
+            ClassNode reloadWorker = readClass("dev/emi/emi/runtime/EmiReloadManager$ReloadWorker", missing);
             ClassNode configScreen = readClass("dev/emi/emi/screen/ConfigScreen", missing);
             ClassNode configEnumScreen = readClass("dev/emi/emi/screen/ConfigEnumScreen", missing);
             ClassNode configEnumEntry = readClass("dev/emi/emi/screen/ConfigEnumScreen$Entry", missing);
@@ -558,6 +652,18 @@ public final class EmiCompatibility {
             ClassNode emiPort = readClass("dev/emi/emi/EmiPort", missing);
 
             boolean modernCatalyst = hasPublicField(materialNode, "catalyst", "Z", false);
+            requireMethod(treeCost, "gcd", "(JJ)J", false, missing);
+            requireExtensibleClass(chanceCost, missing);
+            requireMethod(chanceCost, "<init>", "(Ldev/emi/emi/api/stack/EmiIngredient;JF)V", false, missing);
+            requireField(chanceCost, "minBatch", "J", false, missing);
+            requireField(chanceCost, "chance", "F", false, missing);
+            requireMethod(chanceCost, "getEffectiveAmount", "()J", false, missing);
+            requireMethod(chanceCost, "merge", "(JF)V", false, missing);
+            if (chanceCost != null && chanceCost.methods.stream().anyMatch(method ->
+                    (method.access & Opcodes.ACC_FINAL) != 0
+                            && (method.name.equals("getEffectiveAmount") || method.name.equals("merge")))) {
+                missing.add("non-final ChanceMaterialCost.getEffectiveAmount and merge");
+            }
             boolean legacyCatalyst = hasPublicMethod(treeCost, "isCatalyst",
                     "(Ldev/emi/emi/api/stack/EmiIngredient;)Z", true);
             if (!modernCatalyst && !legacyCatalyst) {
@@ -588,8 +694,8 @@ public final class EmiCompatibility {
             requireProtectedField(sizedButton, "texture", "Lnet/minecraft/resources/ResourceLocation;", false,
                     missing);
             requireProtectedField(recipeButton, "recipe", "Ldev/emi/emi/api/recipe/EmiRecipe;", false, missing);
-            requireMethod(recipeButton, "render", "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V", false, missing);
-            requireFieldAccesses(recipeButton, "render", "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V",
+            requireMethod(recipeButton, runtimeMethod("render", INTERMEDIARY_RENDER), "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V", false, missing);
+            requireFieldAccesses(recipeButton, runtimeMethod("render", INTERMEDIARY_RENDER), "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V",
                     Opcodes.GETSTATIC, "dev/emi/emi/EmiRenderHelper", "BUTTONS",
                     "Lnet/minecraft/resources/ResourceLocation;", 1, missing);
             requireMethod(materialTree, "<init>", "(Ldev/emi/emi/api/recipe/EmiRecipe;)V", false, missing);
@@ -603,10 +709,13 @@ public final class EmiCompatibility {
             requireField(materialNode, "children", "Ljava/util/List;", false, missing);
             requireField(materialNode, "state", "Ldev/emi/emi/bom/FoldState;", false, missing);
             requireMethod(reloadManager, "isLoaded", "()Z", true, missing);
+            requireMethod(reloadWorker, "run", "()V", false, missing);
+            requireReloadWorkerCompletion(reloadWorker, missing);
+            requireMethod(screenManager, "forceRecalculate", "()V", true, missing);
             requireMethod(recipeScreen, "<init>",
                     "(Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;Ljava/util/Map;)V",
                     false, missing);
-            requireMethod(recipeScreen, "onClose", "()V", false, missing);
+            requireMethod(recipeScreen, runtimeMethod("onClose", INTERMEDIARY_ON_CLOSE), "()V", false, missing);
             requireField(recipeScreen, "resolve", "Ldev/emi/emi/api/stack/EmiIngredient;", true, missing);
             requireField(configScreen, "list", "Ldev/emi/emi/screen/widget/config/ListWidget;", false, missing);
             requireField(configScreen, "activeBind", "Ldev/emi/emi/input/EmiBind;", false, missing);
@@ -615,21 +724,21 @@ public final class EmiCompatibility {
                     missing);
             requirePrivateField(configScreen, "search",
                     "Ldev/emi/emi/screen/widget/config/ConfigSearch;", false, missing);
-            requireProtectedMethod(configScreen, "init", "()V", false, missing);
+            requireProtectedMethod(configScreen, runtimeMethod("init", INTERMEDIARY_INIT), "()V", false, missing);
             requirePrivateMethod(configScreen, "addJumpButtons", "()V", false, missing);
             requireMethod(configScreen, "jump", "(Ljava/lang/String;)V", false, missing);
             requireMethod(configScreen, "updateChanges", "()V", false, missing);
             requireVariableStores(configScreen, "updateChanges", "()V", 3, 1, missing);
-            requireMethod(configScreen, "mouseClicked", "(DDI)Z", false, missing);
-            requireMethod(configScreen, "keyPressed", "(III)Z", false, missing);
-            requireMethod(configScreen, "keyReleased", "(III)Z", false, missing);
+            requireMethod(configScreen, runtimeMethod("mouseClicked", INTERMEDIARY_MOUSE_CLICKED), "(DDI)Z", false, missing);
+            requireMethod(configScreen, runtimeMethod("keyPressed", INTERMEDIARY_KEY_PRESSED), "(III)Z", false, missing);
+            requireMethod(configScreen, runtimeMethod("keyReleased", INTERMEDIARY_KEY_RELEASED), "(III)Z", false, missing);
             requireNewInstructions(configScreen, "addJumpButtons", "()V",
                     "dev/emi/emi/screen/widget/config/ConfigJumpButton", 1, missing);
             requireMethodInvocations(configScreen, "addJumpButtons", "()V", Opcodes.INVOKEVIRTUAL,
                     "dev/emi/emi/screen/widget/config/ListWidget", "getLogicalHeight", "()I", 2, missing);
-            requireMethodInvocations(configScreen, "init", "()V", Opcodes.INVOKEVIRTUAL,
+            requireMethodInvocations(configScreen, runtimeMethod("init", INTERMEDIARY_INIT), "()V", Opcodes.INVOKEVIRTUAL,
                     "dev/emi/emi/screen/ConfigScreen", "addJumpButtons", "()V", 1, missing);
-            requireMethodInvocations(configScreen, "init", "()V", Opcodes.INVOKESTATIC,
+            requireMethodInvocations(configScreen, runtimeMethod("init", INTERMEDIARY_INIT), "()V", Opcodes.INVOKESTATIC,
                     "dev/emi/emi/EmiPort", "newButton",
                     "(IIIILnet/minecraft/network/chat/Component;"
                             + "Lnet/minecraft/client/gui/components/Button$OnPress;)"
@@ -641,7 +750,7 @@ public final class EmiCompatibility {
             requireMethod(configEnumEntry, "<init>",
                     "(Ljava/lang/Object;Lnet/minecraft/network/chat/Component;Ljava/util/List;)V",
                     false, missing);
-            requireMethod(configList, "children", "()Ljava/util/List;", false, missing);
+            requireMethod(configList, runtimeMethod("children", INTERMEDIARY_CHILDREN), "()Ljava/util/List;", false, missing);
             requireMethod(configList, "addEntry",
                     "(Ldev/emi/emi/screen/widget/config/ListWidget$Entry;)I", false, missing);
             requireMethod(configGroup, "<init>",
@@ -657,6 +766,8 @@ public final class EmiCompatibility {
             requireMethod(configEntry, "render",
                     "(Lnet/minecraft/client/gui/GuiGraphics;IIIIIIIZF)V", false, missing);
             requireMethod(configEntry, "getTooltip", "(II)Ljava/util/List;", false, missing);
+            requireField(configEntry, "group", "Ldev/emi/emi/config/EmiConfig$ConfigGroup;", false, missing);
+            requireField(configEntry, "endGroup", "Z", false, missing);
             requireField(configEntry, "parentGroups", "Ljava/util/List;", false, missing);
             requireMethod(configSearch, "getSearch", "()Ljava/lang/String;", false, missing);
             requireSuperclass(configJumpButton, "dev/emi/emi/screen/widget/SizedButtonWidget", missing);
@@ -698,9 +809,9 @@ public final class EmiCompatibility {
             requireField(screenManager, "lastMouseY", "I", true, missing);
             requireMethodInvocations(screenManager, "genericInteraction", "(Ljava/util/function/Function;)Z",
                     Opcodes.INVOKESTATIC, "dev/emi/emi/api/EmiApi", "viewRecipeTree", "()V", 1, missing);
-            requireMethod(recipeScreen, "keyPressed", "(III)Z", false, missing);
+            requireMethod(recipeScreen, runtimeMethod("keyPressed", INTERMEDIARY_KEY_PRESSED), "(III)Z", false, missing);
             requirePrivateField(recipeScreen, "currentPage", "Ljava/util/List;", false, missing);
-            requireMethodInvocations(recipeScreen, "keyPressed", "(III)Z", Opcodes.INVOKESTATIC,
+            requireMethodInvocations(recipeScreen, runtimeMethod("keyPressed", INTERMEDIARY_KEY_PRESSED), "(III)Z", Opcodes.INVOKESTATIC,
                     "dev/emi/emi/screen/EmiScreenManager", "recipeInteraction",
                     "(Ldev/emi/emi/api/recipe/EmiRecipe;Ljava/util/function/Function;)Z", 1, missing);
             requireMethod(renderHelper, "drawTooltip",

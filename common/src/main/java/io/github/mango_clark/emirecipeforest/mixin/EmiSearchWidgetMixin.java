@@ -1,5 +1,7 @@
 package io.github.mango_clark.emirecipeforest.mixin;
 
+import static io.github.mango_clark.emirecipeforest.compat.MinecraftNames.INTERMEDIARY_KEY_PRESSED;
+
 import org.lwjgl.glfw.GLFW;
 
 import dev.emi.emi.config.SidebarType;
@@ -14,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = EmiSearchWidget.class, remap = false)
 public abstract class EmiSearchWidgetMixin {
-    @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
+    @Inject(method = { "keyPressed", INTERMEDIARY_KEY_PRESSED }, at = @At("HEAD"), cancellable = true)
     private void recipeForest$saveSearchBookmark(int keyCode, int scanCode, int modifiers,
             CallbackInfoReturnable<Boolean> cir) {
         EmiSearchWidget widget = (EmiSearchWidget) (Object) this;

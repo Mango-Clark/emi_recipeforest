@@ -1,5 +1,8 @@
 package io.github.mango_clark.emirecipeforest.mixin;
 
+import static io.github.mango_clark.emirecipeforest.compat.MinecraftNames.INTERMEDIARY_KEY_PRESSED;
+import static io.github.mango_clark.emirecipeforest.compat.MinecraftNames.INTERMEDIARY_ON_CLOSE;
+
 import java.util.function.Function;
 import java.util.List;
 
@@ -33,12 +36,12 @@ public abstract class RecipeScreenMixin {
         ForestManager.cancelPendingResolution();
     }
 
-    @Inject(method = "onClose", at = @At("HEAD"))
+    @Inject(method = { "onClose", INTERMEDIARY_ON_CLOSE }, at = @At("HEAD"))
     private void recipeForest$cancelPendingResolutionOnClose(CallbackInfo ci) {
         ForestManager.cancelPendingResolution();
     }
 
-    @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
+    @Inject(method = { "keyPressed", INTERMEDIARY_KEY_PRESSED }, at = @At("HEAD"), cancellable = true)
     private void recipeForest$captureForestKey(int keyCode, int scanCode, int modifiers,
             CallbackInfoReturnable<Boolean> cir) {
         recipeForest$forestKeyPressed = ForestBind.INSTANCE.matchesKey(keyCode, scanCode)
@@ -60,7 +63,7 @@ public abstract class RecipeScreenMixin {
         }
     }
 
-    @Redirect(method = "keyPressed", at = @At(value = "INVOKE",
+    @Redirect(method = { "keyPressed", INTERMEDIARY_KEY_PRESSED }, at = @At(value = "INVOKE",
             target = "Ldev/emi/emi/screen/EmiScreenManager;recipeInteraction("
                     + "Ldev/emi/emi/api/recipe/EmiRecipe;Ljava/util/function/Function;)Z"))
     private boolean recipeForest$routeForestKey(EmiRecipe recipe, Function<EmiBind, Boolean> input) {
@@ -71,7 +74,7 @@ public abstract class RecipeScreenMixin {
         return EmiScreenManager.recipeInteraction(recipe, input);
     }
 
-    @Inject(method = "keyPressed", at = @At("RETURN"))
+    @Inject(method = { "keyPressed", INTERMEDIARY_KEY_PRESSED }, at = @At("RETURN"))
     private void recipeForest$clearForestKey(int keyCode, int scanCode, int modifiers,
             CallbackInfoReturnable<Boolean> cir) {
         recipeForest$forestKeyPressed = false;

@@ -7,6 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Download manually published test builds for Minecraft 1.21.1 and 1.20.1 from GitHub Releases.
+
+### Fixed
+
+- Saved search previews use the sidebar EMI will search when the bookmark is restored and refresh as crafting favorites change.
+- Sidebar bookmark and root controls work with the oldest supported EMI versions.
+- The EMI favorite binding removes saved searches and forests even when it shares an input with recipe lookup or bookmark actions. Bookmarks only reorder inside Favorites.
+- Deleted bookmarks stay deleted after a restart or reload when EMI saved the migration but RecipeForest could not record completion.
+- Retrying a favorites migration after restart preserves the IDs of saved forests with folded nodes.
+- Opening an EMI recipe screen on Fabric no longer fails while applying the recipe button texture mixin.
+- Validate EMI's favorite comparison method so loading favorites in a world no longer aborts Mixin application.
+- Matching output and consumption probabilities cancel exactly, preserving partial crafting progress and valid batch counts at the long limit.
+- Forest node labels and quantity icons use the same exact probability calculations as material costs, avoiding display failures for valid large batches.
+- Forest batch changes and bookmark restoration reject quantities outside the calculation range while preserving the previous forest. Material costs, chance quantities, and recipe rounding retain precision for large counts.
+- Crafting favorites preserve prior progress when inventory-dependent quantities overflow, and reject overflowing aggregate input products when checking bulk crafting availability.
+- Ctrl+R selects a supported recipe in one pass instead of retrying random recipes up to 100,000 times.
+- Forest horizontal panning includes the actual node, material-cost, leftover, and quantity-label extents at the current zoom.
+- Fabric metadata links to RecipeForest's source repository instead of Fabric's example project and homepage.
+- Fabric release builds use the runtime names of Minecraft classes and methods when checking EMI compatibility and applying mixins.
+- Restoring a Saved Forest keeps the selected root when earlier recipes are missing.
+- Changing a Forest recipe preserves the previous selections when the new material totals would overflow.
+- Reloading recipes preserves saved searches and settings changed while EMI is reloading.
+- The Gradle wrapper can be run directly on Linux.
+- Refreshing the Roots sidebar scales linearly with the number of forest roots.
+- Saved forests and recipe reloads preserve roots that target a secondary recipe output.
+- Roots sidebar cards show the current goal and recipe after a recipe resolution changes.
+
+### Changed
+
+- Saved searches and forests show a representative item, a type icon, and an item preview.
+- Saved searches and forests appear alongside EMI favorites and share their ordering and favorite binding.
+- Current forest roots can be arranged as an EMI sidebar page or subpanel, with the same open, reorder, and remove controls.
+- Detailed Recipe Forest settings now use an indented connector to distinguish their subgroup in EMI Config.
+- Saved bookmark tooltips explain restoration behavior and controls in English and Korean, using EMI's native multiline tooltips.
+- Forest sidebar interactions respect EMI's hidden and resource-reload states.
+
 ## [0.1.0] - 2026-08-23
 
 ### Added

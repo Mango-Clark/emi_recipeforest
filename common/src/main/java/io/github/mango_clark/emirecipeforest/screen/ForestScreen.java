@@ -36,7 +36,6 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.Bounds;
 import dev.emi.emi.bom.ChanceMaterialCost;
-import dev.emi.emi.bom.ChanceState;
 import dev.emi.emi.bom.FlatMaterialCost;
 import dev.emi.emi.bom.FoldState;
 import dev.emi.emi.bom.MaterialNode;
@@ -61,14 +60,16 @@ import io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks;
 import io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks.ResolutionScope;
 import io.github.mango_clark.emirecipeforest.compat.EmiCompatibility;
 import io.github.mango_clark.emirecipeforest.forest.ForestCosts;
+import io.github.mango_clark.emirecipeforest.forest.ForestAmounts;
+import io.github.mango_clark.emirecipeforest.forest.ForestAmounts.Chance;
 import io.github.mango_clark.emirecipeforest.forest.ForestManager;
+import io.github.mango_clark.emirecipeforest.forest.ForestRecipeSelection;
 import io.github.mango_clark.emirecipeforest.forest.QuantityDisplay;
 import io.github.mango_clark.emirecipeforest.forest.QuantityDisplay.DisplayMode;
 import io.github.mango_clark.emirecipeforest.mixin.EmiApiMixin;
 
 /** Multi-root replacement for EMI's recipe tree screen. */
 public class ForestScreen extends BoMScreen {
-	private static final int NODE_WIDTH = 30;
 	private static final int NODE_HORIZONTAL_SPACING = 8;
 	private static final int NODE_VERTICAL_SPACING = 20;
 	private static final int COST_HORIZONTAL_SPACING = 8;
@@ -98,7 +99,7 @@ public class ForestScreen extends BoMScreen {
 	private boolean hasRemainders = false;;
 	private int page;
 	private int rootListScroll;
-	private int nodeWidth = 0;
+	private ForestViewport horizontalBounds = new ForestViewport();
 	private int nodeHeight = 0;
 	private int lastMouseX, lastMouseY;
 	private double scrollAcc = 0;
@@ -148,6 +149,14 @@ public class ForestScreen extends BoMScreen {
 	}
 
 	public void recalculateTree() {
+		try {
+			recalculateValidTree();
+		} catch (ArithmeticException exception) {
+			ForestManager.reportAmountLimit();
+		}
+	}
+
+	private void recalculateValidTree() {
 		MaterialTree selectedTree = ForestManager.getSelectedTree();
 		boolean forestEmpty = ForestManager.isEmpty();
 		help = new Bounds(Math.max(2, rootPanelLeft() - 18), height - 18, 16, 16);
@@ -167,7 +176,9 @@ public class ForestScreen extends BoMScreen {
 		}
 		clampRootListScroll();
 		if (selectedTree != null) {
-			TreeVolume volume = forest$addNewNodes(selectedTree.goal, selectedTree.batches, 1, 0, ChanceState.DEFAULT);
+			TreeVolume volume = forest$addNewNodes(selectedTree.goal, selectedTree.batches, 1, 0, Chance.DEFAULT);
+			EmiPlayerInventory nextInventory = minecraft.player == null ? null : EmiPlayerInventory.of(minecraft.player);
+			ForestCosts forestCosts = ForestCosts.calculateNew(ForestManager.getTrees(), nextInventory);
 			nodes = volume.nodes;
 			int horizontalOffset = (volume.getMaxRight() + volume.getMinLeft()) / 2;
 			for (Node node : volume.nodes) {
@@ -179,10 +190,8 @@ public class ForestScreen extends BoMScreen {
 				batches = new Bounds(node.x + node.width / 2 + 6, node.y - 10, width + 12, 22);
 			}
 
-			nodeWidth = volume.getMaxRight() - volume.getMinLeft();
 			nodeHeight = getNodeHeight(selectedTree.goal);
-			playerInv = minecraft.player == null ? null : EmiPlayerInventory.of(minecraft.player);
-			ForestCosts forestCosts = ForestCosts.calculateNew(ForestManager.getTrees(), playerInv);
+			playerInv = nextInventory;
 			TreeCost progressTreeCost = forestCosts.getProgress();
 			TreeCost totalTreeCost = forestCosts.getTotal();
 			Map<EmiIngredient, FlatMaterialCost> progressCosts = progressTreeCost.costs.values().stream()
@@ -209,7 +218,7 @@ public class ForestScreen extends BoMScreen {
 							cost.alreadyDone = node.getEffectiveAmount();
 						} else {
 							ChanceMaterialCost progress = chanceProgressCosts.get(node.ingredient);
-							cost.alreadyDone = (long) Math.ceil(cmc.amount * cmc.chance - progress.amount * progress.chance);
+							cost.alreadyDone = ForestCosts.completedAmount(cmc, progress);
 						}
 					} else {
 						if (!progressCosts.containsKey(node.ingredient)) {
@@ -260,13 +269,37 @@ public class ForestScreen extends BoMScreen {
 			nodes = Lists.newArrayList();
 			costs = Lists.newArrayList();
 			hasRemainders = false;
-			nodeWidth = 0;
 			nodeHeight = 0;
 			playerInv = null;
 		}
+		updateHorizontalBounds();
 		batcher.repopulate();
 		lastCalculatedTree = selectedTree;
 		lastCalculatedForestEmpty = forestEmpty;
+	}
+
+	private void updateHorizontalBounds() {
+		ForestViewport bounds = new ForestViewport();
+		for (Node node : nodes) {
+			// Node width already includes normal or Alt quantity labels.
+			bounds.include(node.x - node.width / 2, node.x + node.width - node.width / 2 + 2);
+		}
+		for (Cost cost : costs) {
+			// Costs and remainders share this list and the same centered coordinates.
+			// EMI renders text at x + 17; include the final shadow pixel too.
+			bounds.include(cost.x, cost.x + 18 + cost.getReservedAmountOverflow());
+		}
+		if (!nodes.isEmpty()) {
+			bounds.include(batches.x(), batches.x() + batches.width());
+			bounds.include(mode.x(), mode.x() + mode.width());
+			int labelWidth = font.width(EmiPort.translatable("emi.total_cost"));
+			bounds.include(-labelWidth / 2, labelWidth - labelWidth / 2 + 1);
+			if (hasRemainders) {
+				labelWidth = font.width(EmiPort.translatable("emi.leftovers"));
+				bounds.include(-labelWidth / 2, labelWidth - labelWidth / 2 + 1);
+			}
+		}
+		horizontalBounds = bounds;
 	}
 
 	private int rootsPerPage() {
@@ -361,15 +394,12 @@ public class ForestScreen extends BoMScreen {
 		lastMouseX = mouseX;
 		lastMouseY = mouseY;
 		float scale = getScale();
-		int scaledWidth = (int) (Math.max(1, rootPanelLeft()) / scale);
 		int scaledHeight = (int) (height / scale);
-		// TODO should be the ingredient width if higher
-		int contentWidth = nodeWidth * NODE_WIDTH;
 		int contentHeight = nodeHeight * NODE_VERTICAL_SPACING + 80;
-		int xBound = scaledWidth / 2 + contentWidth - 100;
 		int topBound = scaledHeight * 1 / -2 + 20;
 		int bottomBound = contentHeight + scaledHeight / 2 - 20;
-		offX = Mth.clamp(offX, -xBound, xBound);
+		offX = horizontalBounds.clampOffset(offX, -contentCenterX() / scale,
+			(rootPanelLeft() - contentCenterX()) / scale);
 		offY = Mth.clamp(offY, -bottomBound, -topBound);
 
 		boolean panelHovered = rootPanelContains(mouseX, mouseY);
@@ -786,14 +816,14 @@ public class ForestScreen extends BoMScreen {
 		return 1;
 	}
 
-	private TreeVolume forest$addNewNodes(MaterialNode node, long multiplier, long divisor, int depth, ChanceState chance) {
+	private TreeVolume forest$addNewNodes(MaterialNode node, long multiplier, long divisor, int depth, Chance chance) {
 		if (EmiCompatibility.isCatalyst(node)) {
 			multiplier = node.amount;
 		} else {
-			multiplier = node.amount * (int) Math.ceil(multiplier / (float) divisor);
+			multiplier = Math.multiplyExact(node.amount, ForestAmounts.ceilDiv(multiplier, divisor));
 		}
 		if (node.recipe != null && node.children.size() > 0 && node.state == FoldState.EXPANDED) {
-			ChanceState produced = chance.produce(node.produceChance);
+			Chance produced = chance.produce(node.produceChance);
 			if (node.recipe instanceof EmiResolutionRecipe) {
 				TreeVolume volume = forest$addNewNodes(node.children.get(0), multiplier, node.divisor, depth, produced);
 				volume.nodes.get(0).resolution = node;
@@ -801,7 +831,7 @@ public class ForestScreen extends BoMScreen {
 			}
 			TreeVolume left = null;
 			for (int i = 0; i < node.children.size(); i++) {
-				ChanceState consumed = produced.consume(node.children.get(i).consumeChance);
+				Chance consumed = produced.consume(node.children.get(i).consumeChance);
 				TreeVolume volume = forest$addNewNodes(node.children.get(i), multiplier, node.divisor, depth + 1, consumed);
 				if (left == null) {
 					left = volume;
@@ -863,16 +893,11 @@ public class ForestScreen extends BoMScreen {
 			BookmarkNameScreen.openForSave(this);
 			return true;
 		} else if (EmiInput.isControlDown() && keyCode == GLFW.GLFW_KEY_R) {
-			List<EmiRecipe> recipes = EmiApi.getRecipeManager().getRecipes();
-			if (recipes.size() > 0) {
-				for (int i = 0; i < 100_000; i++) {
-					EmiRecipe recipe = recipes.get(EmiUtil.RANDOM.nextInt(recipes.size()));
-					if (recipe.supportsRecipeTree()) {
-						ForestManager.replaceSolo(recipe);
-						init();
-						return true;
-					}
-				}
+			EmiRecipe recipe = ForestRecipeSelection.choose(EmiApi.getRecipeManager().getRecipes(), EmiUtil.RANDOM::nextInt);
+			if (recipe != null) {
+				ForestManager.replaceSolo(recipe);
+				init();
+				return true;
 			}
 		} else if (EmiInput.isControlDown() && keyCode == GLFW.GLFW_KEY_C) {
 			ForestManager.clear();
@@ -943,9 +968,8 @@ public class ForestScreen extends BoMScreen {
 			ForestManager.cancelPendingResolution();
 			return;
 		}
-		if (pendingScope != null) {
-			ForestManager.beginPendingResolution(hover.stack, pendingScope);
-		}
+		ForestManager.beginPendingResolution(hover.stack,
+			pendingScope == null ? ResolutionScope.SELECTED_ROOT : pendingScope);
 		RecipeScreen.resolve = hover.stack;
 		// The first init doesn't realize a resolution exists so we do it again. What
 		// could go wrong.
@@ -1010,15 +1034,12 @@ public class ForestScreen extends BoMScreen {
 			ForestManager.toggleCraftingMode();
 			recalculateTree();
 		} else if (batches.contains(mx, my) && ForestManager.getSelectedTree() != null) {
-			boolean changed = false;
-			for (MaterialTree tree : batchTargets()) {
-				long ideal = tree.cost.getIdealBatch(tree.goal, 1, 1);
-				if (ideal != tree.batches) {
-					tree.batches = ideal;
-					changed = true;
-				}
-			}
-			if (changed) {
+			boolean[] changed = {false};
+			if (ForestManager.tryChangeBatches(batchTargets(), tree -> {
+				long ideal = ForestAmounts.idealBatch(tree.goal, tree.cost);
+				changed[0] |= ideal != tree.batches;
+				return ideal;
+			}) && changed[0]) {
 				Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
 				recalculateTree();
 			}
@@ -1125,10 +1146,9 @@ public class ForestScreen extends BoMScreen {
 	private void applyMinimalLeftoverBatch(int index) {
 		List<MaterialTree> targets = EmiInput.isAltDown()
 			? ForestManager.getTrees() : List.of(ForestManager.getTrees().get(index));
-		for (MaterialTree tree : targets) {
-			tree.batches = Math.max(1, tree.cost.getIdealBatch(tree.goal, 1, 1));
+		if (ForestManager.tryChangeBatches(targets, tree -> ForestAmounts.idealBatch(tree.goal, tree.cost))) {
+			ForestManager.select(index);
 		}
-		ForestManager.select(index);
 	}
 
 	private void moveRootListEntry(int index, int direction) {
@@ -1153,9 +1173,7 @@ public class ForestScreen extends BoMScreen {
 		}
 		List<MaterialTree> targets = EmiInput.isAltDown()
 			? ForestManager.getTrees() : List.of(ForestManager.getTrees().get(index));
-		for (MaterialTree tree : targets) {
-			adjustBatch(tree, amount);
-		}
+		adjustBatches(targets, amount);
 	}
 
 	private List<MaterialTree> batchTargets() {
@@ -1192,9 +1210,7 @@ public class ForestScreen extends BoMScreen {
 		int mx = (int) ((mouseX - contentCenterX()) / scale - offX);
 		int my = (int) ((mouseY - contentCenterY()) / scale - offY);
 		if (ForestManager.getSelectedTree() != null && batches.contains(mx, my)) {
-			for (MaterialTree tree : batchTargets()) {
-				adjustBatch(tree, (long) amount);
-			}
+			adjustBatches(batchTargets(), (long) amount);
 			recalculateTree();
 			return true;
 		}
@@ -1250,19 +1266,9 @@ public class ForestScreen extends BoMScreen {
 		rootBatchScrollIndex = -1;
 	}
 
-	private void adjustBatch(MaterialTree tree, long amount) {
-		long adjustment = amount;
-		if (EmiInput.isShiftDown()) {
-			adjustment *= 16;
-		} else if (EmiInput.isControlDown()) {
-			adjustment = amount > 0 ? tree.batches : -tree.batches / 2;
-		}
-		if (tree.batches == 1 && adjustment > 1) {
-			tree.batches = adjustment;
-		} else {
-			tree.batches += adjustment;
-		}
-		tree.batches = Math.max(1, tree.batches);
+	private void adjustBatches(List<MaterialTree> targets, long amount) {
+		ForestManager.tryChangeBatches(targets, tree -> ForestAmounts.adjustBatch(tree.batches, amount,
+			EmiInput.isShiftDown(), EmiInput.isControlDown()));
 	}
 
 	@Override
@@ -1582,9 +1588,9 @@ public class ForestScreen extends BoMScreen {
 		public MaterialNode node;
 		public int width, x, y, midOffset;
 		public long amount;
-		public ChanceState chance;
+		public Chance chance;
 
-		public Node(MaterialNode node, long amount, int x, int y, ChanceState chance) {
+		public Node(MaterialNode node, long amount, int x, int y, Chance chance) {
 			this.node = node;
 			if (node.recipe != null) {
 				width = 42;
@@ -1683,7 +1689,7 @@ public class ForestScreen extends BoMScreen {
 
 		private long getDisplayAmount() {
 			if (chance.chanced()) {
-				return Math.max(Math.round(amount * chance.chance()), node.amount);
+				return Math.max(ForestAmounts.roundExpected(amount, chance), node.amount);
 			}
 			return amount;
 		}
@@ -1719,13 +1725,11 @@ public class ForestScreen extends BoMScreen {
 
 		private Component getAmountText(boolean decomposed) {
 			if (chance.chanced()) {
-				long a = Math.round(amount * chance.chance());
-				a = Math.max(a, node.amount);
 				return EmiPort.append(EmiPort.literal("≈"),
-						amountText(node.ingredient, a, decomposed))
+						amountText(node.ingredient, getDisplayAmount(), decomposed))
 					.withStyle(ChatFormatting.GOLD);
 			} else {
-				return amountText(node.ingredient, amount, decomposed);
+				return amountText(node.ingredient, getDisplayAmount(), decomposed);
 			}
 		}
 
@@ -1760,14 +1764,14 @@ public class ForestScreen extends BoMScreen {
 		public List<Width> widths = Lists.newArrayList();
 		public List<Node> nodes = Lists.newArrayList();
 
-		public TreeVolume(MaterialNode node, long amount, int y, ChanceState chance) {
+		public TreeVolume(MaterialNode node, long amount, int y, Chance chance) {
 			Node head = new Node(node, amount, 0, y, chance);
 			int l = head.width / 2;
 			widths.add(new Width(-l, head.width - l));
 			nodes.add(head);
 		}
 
-		public void addHead(MaterialNode node, long amount, int y, ChanceState chance) {
+		public void addHead(MaterialNode node, long amount, int y, Chance chance) {
 			int x = (getLeft(0) + getRight(0)) / 2;
 			Node newNode = new Node(node, amount, x, y, chance);
 			for (Node n : nodes) {
