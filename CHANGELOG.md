@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Roots can be dropped after the last card even when their sidebar is full.
 - Recipe reloads restore large forests without repeatedly validating every earlier root.
 - EMI favorites and other persistent data keep their previous contents if saving fails before an atomic replacement.
 - Saved search previews use the sidebar EMI will search when the bookmark is restored and refresh as crafting favorites change.

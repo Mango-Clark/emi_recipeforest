@@ -309,7 +309,10 @@ public abstract class EmiScreenManagerMixin {
 
     @Unique
     private static int recipeForest$insertionEdge(ScreenSpace space, int start, int x, int y) {
-        return Math.min(space.getClosestEdge(x, y), Math.max(0, ForestManager.size() - start));
+        int slot = space.getRawOffsetFromMouse(x, y);
+        return io.github.mango_clark.emirecipeforest.screen.RootInsertion.edge(slot,
+                slot < 0 ? 0 : space.getRawX(slot), x, space.getClosestEdge(x, y),
+                Math.max(0, ForestManager.size() - start));
     }
 
     @Unique
