@@ -399,25 +399,42 @@ public final class ForestManager {
         reloadSnapshot = null;
         clearLiveState();
 
-        int restoredSelected = -1;
+        List<MaterialTree> restored = new ArrayList<>();
+        List<Integer> originalIndices = new ArrayList<>();
         for (ReloadRoot root : snapshot.roots) {
             try {
                 MaterialTree tree = root.snapshot.restore();
                 if (tree == null) {
                     continue;
                 }
-                List<MaterialTree> candidate = new ArrayList<>(TREES);
-                candidate.add(tree);
-                if (!acceptsTrees(candidate)) {
-                    continue;
-                }
-                if (root.originalIndex == snapshot.selectedIndex) {
-                    restoredSelected = TREES.size();
-                }
-                TREES.add(tree);
+                restored.add(tree);
+                originalIndices.add(root.originalIndex);
             } catch (RuntimeException exception) {
                 Constants.LOG.warn("Skipping RecipeForest root '{}' after EMI reload", root.snapshot.recipeId(), exception);
             }
+        }
+
+        boolean allValid = true;
+        try {
+            ForestCosts.validateAmounts(restored, Map.of(), currentInventory());
+        } catch (RuntimeException exception) {
+            allValid = false;
+        }
+        int restoredSelected = -1;
+        for (int i = 0; i < restored.size(); i++) {
+            MaterialTree tree = restored.get(i);
+            if (!allValid) {
+                List<MaterialTree> candidate = new ArrayList<>(TREES);
+                candidate.add(tree);
+                try {
+                    if (!acceptsTrees(candidate)) continue;
+                } catch (RuntimeException exception) {
+                    Constants.LOG.warn("Skipping RecipeForest root {} after EMI reload", originalIndices.get(i), exception);
+                    continue;
+                }
+            }
+            if (originalIndices.get(i) == snapshot.selectedIndex) restoredSelected = TREES.size();
+            TREES.add(tree);
         }
 
         if (!TREES.isEmpty()) {

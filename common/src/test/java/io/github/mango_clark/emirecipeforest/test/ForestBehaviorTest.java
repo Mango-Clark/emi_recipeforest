@@ -478,6 +478,41 @@ class ForestBehaviorTest {
     }
 
     @Test
+    void reloadValidationScalesLinearlyWhenAllRootsAreValid() throws Exception {
+        assertEquals(25, reloadValidationCount(24)); // One cost per restored root, then one forest validation.
+    }
+
+    private int reloadValidationCount(int count) throws Exception {
+        call(manager, "clear", types());
+        Object recipe = runtime.recipe("reload:scale", runtime.stack("scale", 1),
+                List.of(runtime.stack("scale-input", 1)));
+        registerRecipe(recipe);
+        for (int i = 0; i < count; i++) {
+            call(manager, "add", types("dev.emi.emi.api.recipe.EmiRecipe"), recipe);
+        }
+        call(manager, "beginRecipeReload", types());
+        var reads = runtime.type("dev.emi.emi.bom.TreeCost").getField("created");
+        reads.setInt(null, 0);
+        call(manager, "finishRecipeReload", types());
+        assertEquals(count, call(manager, "size", types()));
+        return reads.getInt(null);
+    }
+
+    @Test
+    void reloadSkipsRootsThatOverflowCombinedCosts() throws Exception {
+        Object recipe = runtime.recipe("reload:overflow", runtime.stack("output", 1),
+                List.of(runtime.stack("ingredient", 1)));
+        registerRecipe(recipe);
+        Object first = call(manager, "add", types("dev.emi.emi.api.recipe.EmiRecipe"), recipe);
+        call(manager, "add", types("dev.emi.emi.api.recipe.EmiRecipe"), recipe);
+        field(first, "batches", Long.MAX_VALUE);
+        call(manager, "beginRecipeReload", types());
+        call(manager, "finishRecipeReload", types());
+        assertEquals(1, call(manager, "size", types()));
+        assertEquals(Long.MAX_VALUE, field(call(manager, "getSelectedTree", types()), "batches"));
+    }
+
+    @Test
     void reloadSnapshotRestoresRecoverableDuplicateStateAndSkipsMissingRoots() throws Exception {
         Object oldDuplicate = runtime.recipe("reload:duplicate", runtime.stack("duplicate-old", 1),
                 List.of(runtime.stack("ingredient", 1)));
