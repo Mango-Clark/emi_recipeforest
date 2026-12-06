@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Build downloads use a pinned Fabric Loom release and Gradle distribution checksum with dependency verification.
 - Saved searches and forests show a representative item, a type icon, and an item preview.
 - Saved searches and forests appear alongside EMI favorites and share their ordering and favorite binding.
 - Current forest roots can be arranged as an EMI sidebar page or subpanel, with the same open, reorder, and remove controls.
