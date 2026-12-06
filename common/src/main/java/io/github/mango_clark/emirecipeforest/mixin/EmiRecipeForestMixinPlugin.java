@@ -48,7 +48,6 @@ public final class EmiRecipeForestMixinPlugin implements IMixinConfigPlugin {
     public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
         if (!targetClassName.equals("dev.emi.emi.config.SidebarType")
                 && !targetClassName.equals("dev.emi.emi.screen.EmiScreenManager$ScreenSpace")
-                && !targetClassName.equals("dev.emi.emi.screen.widget.config.SidebarSubpanelsWidget")
                 && !targetClassName.equals("dev.emi.emi.screen.widget.SizedButtonWidget")) {
             EmiCompatibility.validateTargetOrThrow(targetClassName, targetClass);
         }

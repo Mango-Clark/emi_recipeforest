@@ -241,12 +241,13 @@ public abstract class EmiScreenManagerMixin {
 
         try {
             if (!dragged.isEmpty()) {
-                SidebarPanel target = EmiScreenManager.getHoveredPanel((int) mouseX, (int) mouseY);
-                if (target != null && target.space != null && target.space.getType() == ForestSidebar.type()
-                        && target.getHoveredSpace((int) mouseX, (int) mouseY) == target.space
-                        && dragged instanceof RootCard root) {
-                    int edge = target.space.getClosestEdge((int) mouseX, (int) mouseY)
-                            + target.page * target.space.pageSize;
+                int x = (int) mouseX;
+                int y = (int) mouseY;
+                SidebarPanel panel = EmiScreenManager.getHoveredPanel(x, y);
+                ScreenSpace space = recipeForest$hoveredRoots(panel, x, y);
+                if (space != null && dragged instanceof RootCard root) {
+                    int start = recipeForest$rootPageOffset(panel, space);
+                    int edge = start + recipeForest$insertionEdge(space, start, x, y);
                     int from = root.index();
                     if (from >= 0) {
                         int destination = edge > from ? edge - 1 : edge;
@@ -280,21 +281,35 @@ public abstract class EmiScreenManagerMixin {
     private static void recipeForest$drawInsertionEdge(EmiDrawContext context, int mouseX, int mouseY,
             float delta, EmiScreenBase base, CallbackInfo ci) {
         EmiIngredient dragged = EmiScreenManager.draggedStack;
-        if (!recipeForest$isOwnedCard(dragged)) {
+        if (!(dragged instanceof RootCard)) {
             return;
         }
         SidebarPanel panel = EmiScreenManager.getHoveredPanel(mouseX, mouseY);
-        if (panel != null && panel.space != null && panel.space.getType() == ForestSidebar.type()
-                && panel.getHoveredSpace(mouseX, mouseY) == panel.space && dragged instanceof RootCard) {
-            ScreenSpace space = panel.space;
-            int count = space.getStacks().size();
-            int start = panel.page * space.pageSize;
-            int edge = Math.min(space.getClosestEdge(mouseX, mouseY), Math.max(0, count - start));
+        ScreenSpace space = recipeForest$hoveredRoots(panel, mouseX, mouseY);
+        if (space != null) {
+            int start = recipeForest$rootPageOffset(panel, space);
+            int edge = recipeForest$insertionEdge(space, start, mouseX, mouseY);
             context.push();
             context.matrices().translate(0, 0, 200);
             context.fill(space.getEdgeX(edge) - 1, space.getEdgeY(edge), 2, 18, 0xFF00FFFF);
             context.pop();
         }
+    }
+
+    @Unique
+    private static ScreenSpace recipeForest$hoveredRoots(SidebarPanel panel, int x, int y) {
+        ScreenSpace space = panel == null ? null : panel.getHoveredSpace(x, y);
+        return space != null && space.getType() == ForestSidebar.type() ? space : null;
+    }
+
+    @Unique
+    private static int recipeForest$rootPageOffset(SidebarPanel panel, ScreenSpace space) {
+        return space == panel.space ? panel.page * space.pageSize : 0;
+    }
+
+    @Unique
+    private static int recipeForest$insertionEdge(ScreenSpace space, int start, int x, int y) {
+        return Math.min(space.getClosestEdge(x, y), Math.max(0, ForestManager.size() - start));
     }
 
     @Unique

@@ -21,7 +21,6 @@
     "SidebarTypeMixin",
     "SidebarButtonWidgetMixin",
     "SizedButtonWidgetMixin",
-    "SidebarSubpanelsWidgetMixin",
     "EmiSidebarsMixin",
     "ScreenSpaceMixin",
     "EmiSearchWidgetMixin",
