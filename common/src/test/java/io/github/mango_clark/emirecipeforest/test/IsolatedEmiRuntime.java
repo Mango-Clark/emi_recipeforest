@@ -177,13 +177,14 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 public class Gson {
                     private static final java.util.Map<String,Object> VALUES = new java.util.HashMap<>();
                     private static int nextId;
+                    public static boolean korean;
                     public <T>T fromJson(String value,Class<T> type){
                         Object result=VALUES.get(value);
                         if(result==null||!type.isInstance(result))throw new IllegalArgumentException("Malformed JSON");
                         return type.cast(result);
                     }
                     public String toJson(Object value){
-                        String id="json:"+(++nextId);
+                        String id="json:"+(++nextId)+(korean ? "\uD55C\uAE00" : "");
                         VALUES.put(id,value);
                         return id;
                     }

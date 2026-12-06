@@ -29,6 +29,7 @@ dependencies {
 
 tasks.named('test', Test).configure {
     useJUnitPlatform()
+    jvmArgs '--add-opens=java.base/java.nio.charset=ALL-UNNAMED'
 }
 
 def emiCompatibilityContracts = [

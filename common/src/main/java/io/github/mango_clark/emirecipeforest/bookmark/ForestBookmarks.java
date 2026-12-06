@@ -688,7 +688,7 @@ public final class ForestBookmarks {
         Path file = EmiPersistentData.FILE.toPath();
         if (!Files.isRegularFile(file)) return false;
         try {
-            JsonObject root = GSON.fromJson(Files.readString(file), JsonObject.class);
+            JsonObject root = GSON.fromJson(Files.readString(file, java.nio.charset.Charset.defaultCharset()), JsonObject.class);
             // An older version could have saved the full copy before receipts were added.
             return root != null && (migrationReceipt.equals(stringValue(root, MIGRATION_RECEIPT_KEY, ""))
                     || containsLegacyCards(root));
