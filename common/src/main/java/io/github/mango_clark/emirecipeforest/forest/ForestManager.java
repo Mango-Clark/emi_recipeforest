@@ -535,7 +535,24 @@ public final class ForestManager {
         candidate.batches = tree.batches;
         candidate.resolutions.putAll(tree.resolutions);
         candidate.addResolution(ingredient, recipe);
+        copyFoldStates(goal, candidate.goal);
         return candidate;
+    }
+
+    private static void copyFoldStates(MaterialNode previous, MaterialNode current) {
+        current.state = previous.state;
+        if (previous.children == null || current.children == null) return;
+        boolean[] used = new boolean[previous.children.size()];
+        for (MaterialNode child : current.children) {
+            for (int i = 0; i < previous.children.size(); i++) {
+                MaterialNode prior = previous.children.get(i);
+                if (!used[i] && Objects.equals(prior.ingredient, child.ingredient)) {
+                    used[i] = true;
+                    copyFoldStates(prior, child);
+                    break;
+                }
+            }
+        }
     }
 
     /**
