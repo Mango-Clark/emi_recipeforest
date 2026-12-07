@@ -666,6 +666,7 @@ class ForestBehaviorTest {
         Class<?> sidebar = runtime.type("io.github.mango_clark.emirecipeforest.screen.ForestSidebar");
         List<?> cards = (List<?>) call(sidebar, "rootCards", types());
         assertNotSame(cards.get(0), cards.get(1));
+        assertSame(cards, call(sidebar, "rootCards", types()));
         assertTrue((boolean) call(manager, "move", types(int.class, int.class), 1, 0));
         List<?> reordered = (List<?>) call(sidebar, "rootCards", types());
         assertSame(cards.get(1), reordered.get(0));

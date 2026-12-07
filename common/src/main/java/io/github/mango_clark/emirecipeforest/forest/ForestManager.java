@@ -30,6 +30,7 @@ import net.minecraft.network.chat.Component;
  */
 public final class ForestManager {
     private static final List<MaterialTree> TREES = new ArrayList<>();
+    private static final List<MaterialTree> TREE_VIEW = Collections.unmodifiableList(TREES);
 
     private static int selectedIndex = -1;
     private static boolean craftingMode;
@@ -45,7 +46,7 @@ public final class ForestManager {
      * @return immutable root view
      */
     public static List<MaterialTree> getTrees() {
-        return Collections.unmodifiableList(TREES);
+        return TREE_VIEW;
     }
 
     /** Returns the live root count.
