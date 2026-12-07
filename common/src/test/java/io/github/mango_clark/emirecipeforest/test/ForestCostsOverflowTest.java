@@ -251,6 +251,20 @@ class ForestCostsOverflowTest {
     }
 
     @Test
+    void partiallyConsumedChanceRemainderIsNotReusedByLaterRoots() throws Exception {
+        Object producer = tree("chance-producer", 1, chanceStack("source", 1, 0.5F));
+        remainder(producer, "shared-return", 4);
+        Object first = tree("chance-first-use", 1, chanceStack("shared-return", 1, 0.5F));
+        set(first, "batches", 10L);
+        Object second = tree("chance-second-use", 1, chanceStack("shared-return", 1, 0.5F));
+        set(second, "batches", 2L);
+        Object total = result(calculate(List.of(producer, first, second), null), "getTotal");
+        Map<?, ?> chanceCosts = (Map<?, ?>) get(total, "chanceCosts");
+        assertEquals(4L, effective(chanceCosts.get(runtime.stack("shared-return", 1))));
+        assertTrue(((Map<?, ?>) get(total, "chanceRemainders")).isEmpty());
+    }
+
+    @Test
     void partialChanceRemainderWithProductionMultiplierAboveOneIsDepletedSafely() throws Exception {
         Object producer = tree("partial-producer", 1, chanceStack("producer-input", 1, 0.5F));
         remainder(producer, "partial-bucket", 2);
