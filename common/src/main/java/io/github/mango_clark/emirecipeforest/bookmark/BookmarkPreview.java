@@ -27,14 +27,14 @@ import io.github.mango_clark.emirecipeforest.forest.RootSnapshot;
 public final class BookmarkPreview {
     private static final int MAX_CACHED_SEARCHES = 128;
     private static final int MAX_SEARCHED_INGREDIENTS = 2048;
-    private static final int MAX_SEARCH_RESULTS = 16;
+    private static final int MAX_SEARCH_RESULTS = 63;
     private static final ThreadPoolExecutor SEARCH_WORKER = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(32), task -> {
                 Thread thread = new Thread(task, "RecipeForest search preview");
                 thread.setDaemon(true);
                 return thread;
             });
-    private static final Map<String, CompletableFuture<List<EmiStack>>> SEARCHES = new LinkedHashMap<>(16, 0.75f, true);
+    private static final Map<SearchKey, CompletableFuture<List<EmiStack>>> SEARCHES = new LinkedHashMap<>(16, 0.75f, true);
     private static final Map<List<RootSnapshot>, List<EmiStack>> FORESTS = new WeakHashMap<>();
     private static List<? extends EmiIngredient> source;
     private static Set<EmiStack> bakedStacks;
@@ -64,7 +64,16 @@ public final class BookmarkPreview {
     }
 
     /** Returns matches in the same source order as restoring the saved search. */
-    public static synchronized List<EmiStack> search(String query) {
+    public static List<EmiStack> search(String query) {
+        return search(query, 1);
+    }
+
+    /** Returns up to 63 ordered results for a bookmark tooltip. */
+    public static List<EmiStack> searchTooltip(String query) {
+        return search(query, MAX_SEARCH_RESULTS);
+    }
+
+    private static synchronized List<EmiStack> search(String query, int limit) {
         SidebarPanel panel = EmiScreenManager.getSearchPanel();
         List<? extends EmiIngredient> currentSource = panel != null && panel.supportsType(EmiConfig.searchSidebarFocus)
                 ? EmiSidebars.getStacks(EmiConfig.searchSidebarFocus) : EmiScreenManager.getSearchSource();
@@ -80,15 +89,16 @@ public final class BookmarkPreview {
         if (bakedStacks == null) {
             return List.of();
         }
-        CompletableFuture<List<EmiStack>> cached = SEARCHES.get(query);
+        SearchKey key = new SearchKey(query, limit);
+        CompletableFuture<List<EmiStack>> cached = SEARCHES.get(key);
         if (cached == null) {
             try {
-                cached = CompletableFuture.supplyAsync(() -> calculateSearch(query, currentSource), SEARCH_WORKER)
+                cached = CompletableFuture.supplyAsync(() -> calculateSearch(query, currentSource, limit), SEARCH_WORKER)
                         .exceptionally(exception -> List.of());
             } catch (RejectedExecutionException exception) {
                 return List.of();
             }
-            SEARCHES.put(query, cached);
+            SEARCHES.put(key, cached);
             if (SEARCHES.size() > MAX_CACHED_SEARCHES) {
                 SEARCHES.remove(SEARCHES.keySet().iterator().next());
             }
@@ -96,7 +106,7 @@ public final class BookmarkPreview {
         return cached.getNow(List.of());
     }
 
-    private static List<EmiStack> calculateSearch(String query, List<? extends EmiIngredient> ingredients) {
+    private static List<EmiStack> calculateSearch(String query, List<? extends EmiIngredient> ingredients, int limit) {
         EmiSearch.CompiledQuery compiled = new EmiSearch.CompiledQuery(query);
         List<EmiStack> matches = new ArrayList<>();
         for (int i = 0; i < MAX_SEARCHED_INGREDIENTS && i < ingredients.size(); i++) {
@@ -104,14 +114,17 @@ public final class BookmarkPreview {
             if (compiled.isEmpty()) {
                 for (EmiStack stack : stacks) {
                     matches.add(stack);
-                    if (matches.size() == MAX_SEARCH_RESULTS) return List.copyOf(matches);
+                    if (matches.size() == limit) return List.copyOf(matches);
                 }
             } else if (stacks.size() == 1 && compiled.test(stacks.getFirst())) {
                 matches.add(stacks.getFirst());
-                if (matches.size() == MAX_SEARCH_RESULTS) break;
+                if (matches.size() == limit) break;
             }
         }
         return List.copyOf(matches);
+    }
+
+    private record SearchKey(String query, int limit) {
     }
 
     /** Returns the surviving saved goal outputs in root order. */
