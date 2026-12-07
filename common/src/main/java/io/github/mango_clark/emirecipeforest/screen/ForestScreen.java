@@ -494,6 +494,10 @@ public class ForestScreen extends BoMScreen {
 			String layout = ForestBookmarks.getRootLayout() == ForestBookmarks.RootLayout.LIST ? "list" : "grid";
 			List<ClientTooltipComponent> list = EmiTooltip.splitTranslate("tooltip.emi_recipeforest.help." + layout);
 			EmiRenderHelper.drawTooltip(this, context, list, mouseX, mouseY);
+		} else if (panelHovered && (ForestBookmarks.getRootLayout() == ForestBookmarks.RootLayout.GRID
+				? rootGridIndexAt(mouseX, mouseY) : rootListBatchIndexAt(mouseX, mouseY)) >= 0) {
+			List<ClientTooltipComponent> list = EmiTooltip.splitTranslate("tooltip.emi_recipeforest.batch.help");
+			EmiRenderHelper.drawTooltip(this, context, list, mouseX, mouseY);
 		} else if (ForestBookmarks.getRootLayout() == ForestBookmarks.RootLayout.LIST) {
 			int direction = rootListMoveDirectionAt(mouseX, mouseY);
 			if (direction != 0) {

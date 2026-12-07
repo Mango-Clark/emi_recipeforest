@@ -37,6 +37,9 @@ class ForestCostsOverflowTest {
         assertEquals(16L, adjust(1, 1, true, false));
         assertEquals(32L, adjust(16, 1, false, true));
         assertEquals(3L, adjust(5, -1, false, true));
+        assertEquals(1L, adjust(1, -1, false, true));
+        assertEquals(16L, adjust(1, 1, true, true));
+        assertEquals(4L, adjust(20, -1, true, true));
         assertEquals(1L, adjust(5, -16, false, false));
         assertEquals(5L, adjust(5, 0, false, true));
         assertThrows(ArithmeticException.class, () -> adjust(Long.MAX_VALUE, 1, false, false));

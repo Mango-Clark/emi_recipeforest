@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Batch tooltips explain scroll direction, rounding, and modifier combinations.
+
 - A reload finishing during a pending refresh remains queued for the next client tick.
 
 - Fabric release builds contain the mod after remapping with Gradle 8.14.8.
