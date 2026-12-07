@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Failed settings writes retain the in-memory changes for retry and report the failure in game.
 - Unsupported or unreadable RecipeForest configuration files are preserved when settings change.
 - Saved search previews run in the background with limits on scanned entries and displayed results.
 - Crafting favorites refresh when forest costs or crafting mode change without an inventory change.

@@ -122,6 +122,7 @@
   "tooltip.emi_recipeforest.bookmark.delete": "§7Use your EMI favorite binding to delete§r",
   "tooltip.emi_recipeforest.bookmark.rename": "§6[Shift + Right Click]§r Rename bookmark",
   "message.emi_recipeforest.bookmark.invalid": "This bookmark could not be restored in the current world",
+  "message.emi_recipeforest.save_failed": "RecipeForest settings changed in memory but could not be saved. Check the log and retry.",
   "message.emi_recipeforest.amount_limit": "This forest quantity is too large to calculate. The change was not applied.",
   "emi.sidebar.type.recipeforest_roots": "Current Recipe Forest roots",
   "emi.sidebar.type.recipeforest_roots.description": "Shows roots in the current Recipe Forest"
