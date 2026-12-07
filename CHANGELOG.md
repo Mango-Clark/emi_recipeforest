@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** The NeoForge build now requires NeoForge 21.1.262 or newer.
 - Build with Gradle 8.14.8 to include upstream security fixes.
 - Build downloads use a pinned Fabric Loom release and Gradle distribution checksum with dependency verification across workspaces.
 - Saved searches and forests show a representative item, a type icon, and an item preview.

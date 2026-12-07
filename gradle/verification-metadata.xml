@@ -11,6 +11,182 @@
       </trusted-artifacts>
    </configuration>
    <components>
+      <component group="org.apache.logging" name="logging-parent" version="5">
+         <artifact name="logging-parent-5.pom">
+            <sha256 value="dc7630cf82cb31f4d476216054221affd525746ee96541240f452f7323703022" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="org.apache.logging.log4j" name="log4j-slf4j2-impl" version="2.19.0">
+         <artifact name="log4j-slf4j2-impl-2.19.0.pom">
+            <sha256 value="a39570252163a7fc218291a56f61812e89f7bcfb5cab1497fa89c28f42ec28f9" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="org.apache.logging.log4j" name="log4j-bom" version="2.19.0">
+         <artifact name="log4j-bom-2.19.0.pom">
+            <sha256 value="8c6a7ac150a918a22907335fd5566914731ed781369770d525f64c0d07fe87e7" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="org.apache.logging.log4j" name="log4j" version="2.19.0">
+         <artifact name="log4j-2.19.0.pom">
+            <sha256 value="15624ba1a56dbf864606074532533618fa32b4642f72851fcbe92e136beaec94" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="org.junit" name="junit-bom" version="5.9.0">
+         <artifact name="junit-bom-5.9.0.pom">
+            <sha256 value="d83e87f1676cde44191eec5cda690492392f26923b1e498148ca739dfed75295" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="org.apache" name="apache" version="24">
+         <artifact name="apache-24.pom">
+            <sha256 value="2e93bbabe3413af89a0c3bfb9e6bf71dbc9e8f9fb14ccbb1d78bd0275df1c525" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="com.electronwill.night-config" name="toml" version="3.8.3">
+         <artifact name="toml-3.8.3.module">
+            <sha256 value="2981d7579568d4275416f5e263a9c8e71161761030fd5d04edef0c02780e92fc" origin="Official Maven repository"/>
+         </artifact>
+         <artifact name="toml-3.8.3.jar">
+            <sha256 value="ccb92882264bf071e3916ab122fe5ea3e211b8ebf199201698a1324f151f928f" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="net.fabricmc" name="sponge-mixin" version="0.16.4+mixin.0.8.7">
+         <artifact name="sponge-mixin-0.16.4+mixin.0.8.7.pom">
+            <sha256 value="0e2931279ad34d10c3a1dca8578789882832a6ec4774a25f4fd4d573183d4b33" origin="Official Maven repository"/>
+         </artifact>
+         <artifact name="sponge-mixin-0.16.4+mixin.0.8.7.jar">
+            <sha256 value="921a2ca066d82d15d2939efd5eb22754e308db74b1e4277130a76625c3638dfd" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="cpw.mods" name="modlauncher" version="11.0.5">
+         <artifact name="modlauncher-11.0.5.module">
+            <sha256 value="3ef211f9e2cd89167c89330437ebee1d58aca2fefa0d4ace8a55e2acef1ee2ab" origin="Official Maven repository"/>
+         </artifact>
+         <artifact name="modlauncher-11.0.5.jar">
+            <sha256 value="fd9b9fc7cf043d2264ea0113eac6b258f0a71fece5b00e831bfbdf9726c78a24" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="io.github.llamalad7" name="mixinextras-neoforge" version="0.5.5">
+         <artifact name="mixinextras-neoforge-0.5.5.pom">
+            <sha256 value="cb83375619d4bd8799007d84c441fea78e80ec9ad08a4127c3707d81c2d2b738" origin="Official Maven repository"/>
+         </artifact>
+         <artifact name="mixinextras-neoforge-0.5.5.jar">
+            <sha256 value="f0c3e3c1ad835b80e70cb3f78359b71f107f74689523b4fb391f160ee487cfbf" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="net.neoforged" name="mergetool" version="2.0.0">
+         <artifact name="mergetool-2.0.0-api.jar">
+            <sha256 value="0260881294d8b218afe3d673f084d3745a55c28b35205d07d5e62d7f22202a00" origin="Official Maven repository"/>
+         </artifact>
+         <artifact name="mergetool-2.0.0.module">
+            <sha256 value="e1ea0d62fccefa0bb0476f568baf2fb181737a86e03a65670dce2a67a64d0251" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="net.neoforged.fancymodloader" name="loader" version="4.0.45">
+         <artifact name="loader-4.0.45.module">
+            <sha256 value="c636bcc26deae14367065a25f20b59fb75cd6e78cbce439ab73fdb659399b9b0" origin="Official Maven repository"/>
+         </artifact>
+         <artifact name="loader-4.0.45.jar">
+            <sha256 value="8390398e67df23e72d85ed809685be2752c8ec545b7cbb6ad4b70fdc81e4dcd4" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="com.google.j2objc" name="j2objc-annotations" version="1.3">
+         <artifact name="j2objc-annotations-1.3.pom">
+            <sha256 value="5faca824ba115bee458730337dfdb2fcea46ba2fd774d4304edbf30fa6a3f055" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="com.google.errorprone" name="error_prone_parent" version="2.11.0">
+         <artifact name="error_prone_parent-2.11.0.pom">
+            <sha256 value="8283f0cb44c624a79d330b6fd80b8b8a715a68b3685c9a951c3de837d4540551" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="com.google.errorprone" name="error_prone_annotations" version="2.11.0">
+         <artifact name="error_prone_annotations-2.11.0.pom">
+            <sha256 value="0261ca01f2d2e9ac2ae2ece75d42c56323b385fb294b6bc943f62ef4e92ddf08" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="net.neoforged.fancymodloader" name="earlydisplay" version="4.0.45">
+         <artifact name="earlydisplay-4.0.45.module">
+            <sha256 value="8ebc4e64594f8733fc2beb4ba6ac8360972e2a79ac28ea13c3bbcb7db47d13f7" origin="Official Maven repository"/>
+         </artifact>
+         <artifact name="earlydisplay-4.0.45.jar">
+            <sha256 value="27a791a19a7967b89cbaa820e7748ad6a1e9d8460217d232c4006f852884044f" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="com.electronwill.night-config" name="core" version="3.8.3">
+         <artifact name="core-3.8.3.module">
+            <sha256 value="31343685663ca186a1d244124108fddfe1ff3aa7f4cf5cb6098fe6603270a2c7" origin="Official Maven repository"/>
+         </artifact>
+         <artifact name="core-3.8.3.jar">
+            <sha256 value="971dc88c1c22085611ee1c300f5bbf8595938178e819befbb5e98c3cbd272b79" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="org.checkerframework" name="checker-qual" version="3.12.0">
+         <artifact name="checker-qual-3.12.0.module">
+            <sha256 value="d047949c1b81091c2c3913771fac2f32a2fa549ba3d5d548cc8c0b6dfa493777" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="net.neoforged" name="bus" version="8.0.5">
+         <artifact name="bus-8.0.5.module">
+            <sha256 value="d888226def6220cb2f27a3ab6fb4732370a5ec957de013a4fe283dd4cf7e4f02" origin="Official Maven repository"/>
+         </artifact>
+         <artifact name="bus-8.0.5.jar">
+            <sha256 value="705e24f37752809499a5cd0c7dd31eaabf3d933c5d3b2060168e94e9ef62593a" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="org.ow2.asm" name="asm-util" version="9.10.1">
+         <artifact name="asm-util-9.10.1.pom">
+            <sha256 value="fcea2bad7868ed18949a2e71c40cf26de1516d16440e63f585c3e05d285c0d2b" origin="Official Maven repository"/>
+         </artifact>
+         <artifact name="asm-util-9.10.1.jar">
+            <sha256 value="1bb99d091fba2597dc6d51193e9bbcf0d8447e7ed96bd8f0198b18152f09655c" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="org.ow2.asm" name="asm-tree" version="9.10.1">
+         <artifact name="asm-tree-9.10.1.pom">
+            <sha256 value="963eebdea6e2e1ff25c9068b64a238e1585c99f8acd455595ac159a7f52b6c41" origin="Official Maven repository"/>
+         </artifact>
+         <artifact name="asm-tree-9.10.1.jar">
+            <sha256 value="3dfb0d5b6a106cd40b5b250e39935fbf2f927f4477546a5369a3ac609cf0506b" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="org.ow2.asm" name="asm-commons" version="9.10.1">
+         <artifact name="asm-commons-9.10.1.pom">
+            <sha256 value="ceb2c43f3a273db88af8652d89ed6312f3e91a1a1e0ffc6f7823169278cf795c" origin="Official Maven repository"/>
+         </artifact>
+         <artifact name="asm-commons-9.10.1.jar">
+            <sha256 value="6d0abefb7cbf972ea16edb37ec14835372505063a45f976ab7ea889ed9497895" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="org.ow2.asm" name="asm-analysis" version="9.10.1">
+         <artifact name="asm-analysis-9.10.1.pom">
+            <sha256 value="534fbb85f643c2330691e92652ec40dd497b4f279ef13d829d85858905d33ba3" origin="Official Maven repository"/>
+         </artifact>
+         <artifact name="asm-analysis-9.10.1.jar">
+            <sha256 value="dede75a21306b65974ecd8f87114ff6970f09fb794157a4ca09ab25c888c2bfc" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="org.ow2.asm" name="asm" version="9.10.1">
+         <artifact name="asm-9.10.1.pom">
+            <sha256 value="e1b1c3832ca3ac0a9e563c405f4c760118b5556a4920daee14058886197e094d" origin="Official Maven repository"/>
+         </artifact>
+         <artifact name="asm-9.10.1.jar">
+            <sha256 value="ed825d10ab1399c8c0cb669e688cf0c8c82629b4c8399b58352b68e92ca10fcb" origin="Official Maven repository"/>
+         </artifact>
+      </component>
+      <component group="net.neoforged" name="neoforge" version="21.1.262">
+         <artifact name="neoforge-21.1.262-universal.jar">
+            <sha256 value="4070305f97a08409d9b4e714f619f0ec2d97d29c9939ef43a89d927259942f98" origin="Official Maven repository"/>
+         </artifact>
+         <artifact name="neoforge-21.1.262-sources.jar">
+            <sha256 value="164f0545e27dd6fd3d5db08140cb918d5cd31741af80fd13c09ee86198264099" origin="NeoForged Maven"/>
+         </artifact>
+         <artifact name="neoforge-21.1.262-userdev.jar">
+            <sha256 value="d30f0b5acd70334d2d628f589e0db6977226c9ec2f353cc1165b4efdee62bf3d" origin="NeoForged Maven"/>
+         </artifact>
+         <artifact name="neoforge-21.1.262.module">
+            <sha256 value="fa37f25738771527ac27bddd4d2786912a667d525eae565f033fa7f1af6bbfb7" origin="NeoForged Maven"/>
+         </artifact>
+      </component>
       <component group="net.fabricmc" name="intermediary" version="1.21.1">
          <artifact name="intermediary-1.21.1-v2.jar">
             <sha256 value="e8bd6a4c39e235ee2dc73063558610775c72a2572fa0c6b32915b149074012a6" origin="Fabric Maven"/>
