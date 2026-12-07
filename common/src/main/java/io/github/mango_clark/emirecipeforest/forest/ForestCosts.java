@@ -256,10 +256,11 @@ public final class ForestCosts {
         }
 
         private Fraction takeChancedRemainder(EmiStack stack, Fraction desired, boolean catalyst) {
+            Fraction given = Fraction.ZERO;
             ExactChanceMaterialCost chanced = (ExactChanceMaterialCost) result.chanceRemainders.get(stack);
             if (chanced != null) {
                 Fraction effective = chanced.expected;
-                Fraction given = effective.min(desired);
+                given = effective.min(desired);
                 if (!catalyst) {
                     // Both quantities are expectations; EMI applies the chance twice here.
                     Fraction leftover = effective.subtract(given);
@@ -269,12 +270,13 @@ public final class ForestCosts {
                         chanced.setExpected(leftover);
                     }
                 }
-                return given;
+                desired = desired.subtract(given);
+                if (desired.signum() == 0) return given;
             }
             FlatMaterialCost flat = result.remainders.get(stack);
             if (flat != null) {
                 Fraction effective = Fraction.of(flat.amount);
-                Fraction given = effective.min(desired);
+                Fraction fromFlat = effective.min(desired);
                 if (!catalyst) {
                     if (effective.compareTo(desired) >= 0) {
                         // Match EMI's integer inventory remainder conversion, without double rounding.
@@ -286,9 +288,9 @@ public final class ForestCosts {
                         result.remainders.remove(stack);
                     }
                 }
-                return given;
+                return given.add(fromFlat);
             }
-            return Fraction.ZERO;
+            return given;
         }
 
         private long takeRemainder(EmiStack stack, long desired, boolean catalyst) {
