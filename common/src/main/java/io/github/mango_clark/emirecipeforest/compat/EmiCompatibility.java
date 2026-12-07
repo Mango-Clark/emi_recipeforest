@@ -104,6 +104,9 @@ public final class EmiCompatibility {
     }
 
     static void validateTarget(String targetClassName, ClassNode targetClass, String version) {
+        if (targetClass != null) {
+            targetClass = MinecraftNames.normalizedCopy(targetClass);
+        }
         List<String> missing = new ArrayList<>();
         switch (targetClassName) {
             case "dev.emi.emi.bom.BoM" -> {
@@ -883,6 +886,7 @@ public final class EmiCompatibility {
                 }
                 ClassNode node = new ClassNode();
                 new ClassReader(input).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+                MinecraftNames.normalizeForgeResourceMethods(node);
                 return node;
             } catch (IOException | RuntimeException exception) {
                 missing.add("class " + internalName + " (unreadable: "

@@ -16,7 +16,10 @@ legacyForge {
     }
 }
 
+configurations { forgeEmiArtifact }
+
 dependencies {
+    forgeEmiArtifact("dev.emi:emi-forge:${emi_version}") { transitive = false }
     compileOnly "dev.emi:emi-xplat-mojmap:${emi_version}"
     compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.5'
     compileOnly group: 'org.ow2.asm', name: 'asm-tree', version: '9.7'
@@ -29,6 +32,8 @@ dependencies {
 
 tasks.named('test', Test).configure {
     useJUnitPlatform()
+    inputs.files(configurations.forgeEmiArtifact)
+    doFirst { systemProperty 'recipeforest.forgeEmiJar', configurations.forgeEmiArtifact.singleFile.absolutePath }
     jvmArgs '--add-opens=java.base/java.nio.charset=ALL-UNNAMED'
 }
 

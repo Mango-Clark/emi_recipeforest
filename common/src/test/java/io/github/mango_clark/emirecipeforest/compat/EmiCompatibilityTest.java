@@ -56,6 +56,88 @@ class EmiCompatibilityTest {
     }
 
     @Test
+    void normalizesForgeResourceNamesWithoutChangingOtherMethods() {
+        ClassNode node = new ClassNode();
+        node.methods.add(new MethodNode(Opcodes.ACC_PROTECTED, "m_7856_", "()V", null, null));
+        node.methods.add(new MethodNode(Opcodes.ACC_PUBLIC, "m_7933_", "(III)Z", null, null));
+        node.methods.add(new MethodNode(Opcodes.ACC_PUBLIC, "m_7920_", "(III)Z", null, null));
+        node.methods.add(new MethodNode(Opcodes.ACC_PUBLIC, "m_6375_", "(DDI)Z", null, null));
+        node.methods.add(new MethodNode(Opcodes.ACC_PUBLIC, "m_7379_", "()V", null, null));
+        node.methods.add(new MethodNode(Opcodes.ACC_PUBLIC, "m_6702_", "()Ljava/util/List;", null, null));
+        node.methods.add(new MethodNode(Opcodes.ACC_PUBLIC, "m_88315_",
+                "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V", null, null));
+        node.methods.add(new MethodNode(Opcodes.ACC_PUBLIC, "m_7856_", "(I)V", null, null));
+        MinecraftNames.normalizeForgeResourceMethods(node);
+        assertEquals(List.of("init", "keyPressed", "keyReleased", "mouseClicked", "onClose", "children", "render", "m_7856_"),
+                node.methods.stream().map(method -> method.name).toList());
+    }
+
+    @Test
+    void normalizingMixinTargetDoesNotChangeTheOriginal() {
+        ClassNode target = new ClassNode();
+        target.version = Opcodes.V17;
+        target.name = "example/Target";
+        target.superName = "java/lang/Object";
+        target.methods.add(new MethodNode(Opcodes.ACC_PROTECTED, "m_7856_", "()V", null, null));
+        ClassNode copy = MinecraftNames.normalizedCopy(target);
+        assertEquals("init", copy.methods.get(0).name);
+        assertEquals("m_7856_", target.methods.get(0).name);
+    }
+
+    @Test
+    void normalizesActualForgeEmiResourceMethods() throws Exception {
+        try (var jar = new java.util.jar.JarFile(System.getProperty("recipeforest.forgeEmiJar"))) {
+            for (var contract : List.of(
+                    List.of("dev/emi/emi/screen/ConfigScreen", "m_7856_", "init", "()V"),
+                    List.of("dev/emi/emi/screen/ConfigScreen", "m_6375_", "mouseClicked", "(DDI)Z"),
+                    List.of("dev/emi/emi/screen/ConfigScreen", "m_7933_", "keyPressed", "(III)Z"),
+                    List.of("dev/emi/emi/screen/ConfigScreen", "m_7920_", "keyReleased", "(III)Z"),
+                    List.of("dev/emi/emi/screen/RecipeScreen", "m_7379_", "onClose", "()V"),
+                    List.of("dev/emi/emi/screen/widget/config/ListWidget", "m_6702_", "children", "()Ljava/util/List;"),
+                    List.of("dev/emi/emi/widget/RecipeButtonWidget", "m_88315_", "render",
+                            "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V"))) {
+                ClassNode node = new ClassNode();
+                try (var bytes = jar.getInputStream(jar.getJarEntry(contract.get(0) + ".class"))) {
+                    new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+                }
+                assertTrue(node.methods.stream().anyMatch(method -> method.name.equals(contract.get(1))
+                        && method.desc.equals(contract.get(3))), contract.toString());
+                MinecraftNames.normalizeForgeResourceMethods(node);
+                assertTrue(node.methods.stream().anyMatch(method -> method.name.equals(contract.get(2))
+                        && method.desc.equals(contract.get(3))), contract.toString());
+            }
+        }
+    }
+
+    @Test
+    void normalizedForgeMethodsRetainRequiredCallSites() throws Exception {
+        try (var jar = new java.util.jar.JarFile(System.getProperty("recipeforest.forgeEmiJar"))) {
+            ClassNode config = new ClassNode();
+            try (var bytes = jar.getInputStream(jar.getJarEntry("dev/emi/emi/screen/ConfigScreen.class"))) {
+                new ClassReader(bytes).accept(config, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            }
+            MinecraftNames.normalizeForgeResourceMethods(config);
+            MethodNode init = config.methods.stream().filter(m -> m.name.equals("init") && m.desc.equals("()V"))
+                    .findFirst().orElseThrow();
+            long jumps = 0;
+            long buttons = 0;
+            for (var instruction : init.instructions) {
+                if (instruction instanceof org.objectweb.asm.tree.MethodInsnNode call) {
+                    if (call.owner.equals(config.name) && call.name.equals("addJumpButtons")
+                            && call.desc.equals("()V") && call.getOpcode() == Opcodes.INVOKEVIRTUAL) jumps++;
+                    if (call.owner.equals("dev/emi/emi/EmiPort") && call.name.equals("newButton")
+                            && call.desc.equals("(IIIILnet/minecraft/network/chat/Component;"
+                                    + "Lnet/minecraft/client/gui/components/Button$OnPress;)"
+                                    + "Lnet/minecraft/client/gui/components/Button;")
+                            && call.getOpcode() == Opcodes.INVOKESTATIC) buttons++;
+                }
+            }
+            assertEquals(1, jumps);
+            assertEquals(3, buttons);
+        }
+    }
+
+    @Test
     void acceptsSupportedBounds() {
         assertTrue(EmiCompatibility.isSupportedVersion("1.1.13+1.20.1"));
         assertTrue(EmiCompatibility.isSupportedVersion("1.1.24+1.20.1"));

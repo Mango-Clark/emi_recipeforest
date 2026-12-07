@@ -60,7 +60,7 @@ public abstract class ConfigScreenMixin extends Screen {
         recipeForest$originalConfig = ForestBookmarks.captureConfigState();
     }
 
-    @Inject(method = { "init", INTERMEDIARY_INIT }, at = @At("HEAD"))
+    @Inject(method = { "init", INTERMEDIARY_INIT, "m_7856_" }, at = @At("HEAD"))
     private void recipeForest$rememberGroupState(CallbackInfo ci) {
         recipeForest$forestBindWasActive = false;
         recipeForest$anyBindWasActive = false;
@@ -75,7 +75,7 @@ public abstract class ConfigScreenMixin extends Screen {
         }
     }
 
-    @Inject(method = { "init", INTERMEDIARY_INIT }, at = @At(value = "INVOKE",
+    @Inject(method = { "init", INTERMEDIARY_INIT, "m_7856_" }, at = @At(value = "INVOKE",
             target = "Ldev/emi/emi/screen/ConfigScreen;addJumpButtons()V"))
     private void recipeForest$addSettingsGroup(CallbackInfo ci) {
         RecipeForestConfigWidgets.addSettings((ConfigScreen) (Object) this, list, search,
@@ -87,7 +87,7 @@ public abstract class ConfigScreenMixin extends Screen {
         return emiChanges + recipeForest$originalConfig.countChanges(ForestBookmarks.captureConfigState());
     }
 
-    @ModifyArg(method = { "init", INTERMEDIARY_INIT }, at = @At(value = "INVOKE",
+    @ModifyArg(method = { "init", INTERMEDIARY_INIT, "m_7856_" }, at = @At(value = "INVOKE",
             desc = @Desc(owner = EmiPort.class, value = "newButton", ret = Button.class,
                     args = { int.class, int.class, int.class, int.class, Component.class, Button.OnPress.class }),
             ordinal = 0), index = 5)
@@ -113,27 +113,27 @@ public abstract class ConfigScreenMixin extends Screen {
         }
     }
 
-    @Inject(method = { "keyPressed", INTERMEDIARY_KEY_PRESSED, "keyReleased", INTERMEDIARY_KEY_RELEASED }, at = @At("HEAD"))
+    @Inject(method = { "keyPressed", INTERMEDIARY_KEY_PRESSED, "m_7933_", "keyReleased", INTERMEDIARY_KEY_RELEASED, "m_7920_" }, at = @At("HEAD"))
     private void recipeForest$trackForestBindKeyStart(int keyCode, int scanCode, int modifiers,
             CallbackInfoReturnable<Boolean> cir) {
         recipeForest$forestBindWasActive |= activeBind == ForestBind.INSTANCE;
         recipeForest$anyBindWasActive |= activeBind != null;
     }
 
-    @Inject(method = { "keyPressed", INTERMEDIARY_KEY_PRESSED, "keyReleased", INTERMEDIARY_KEY_RELEASED }, at = @At("RETURN"))
+    @Inject(method = { "keyPressed", INTERMEDIARY_KEY_PRESSED, "m_7933_", "keyReleased", INTERMEDIARY_KEY_RELEASED, "m_7920_" }, at = @At("RETURN"))
     private void recipeForest$trackForestBindKeyEnd(int keyCode, int scanCode, int modifiers,
             CallbackInfoReturnable<Boolean> cir) {
         recipeForest$persistFinishedForestBind();
     }
 
-    @Inject(method = { "mouseClicked", INTERMEDIARY_MOUSE_CLICKED }, at = @At("HEAD"))
+    @Inject(method = { "mouseClicked", INTERMEDIARY_MOUSE_CLICKED, "m_6375_" }, at = @At("HEAD"))
     private void recipeForest$trackForestBindMouseStart(double mouseX, double mouseY, int button,
             CallbackInfoReturnable<Boolean> cir) {
         recipeForest$forestBindWasActive |= activeBind == ForestBind.INSTANCE;
         recipeForest$anyBindWasActive |= activeBind != null;
     }
 
-    @Inject(method = { "mouseClicked", INTERMEDIARY_MOUSE_CLICKED }, at = @At("RETURN"))
+    @Inject(method = { "mouseClicked", INTERMEDIARY_MOUSE_CLICKED, "m_6375_" }, at = @At("RETURN"))
     private void recipeForest$trackForestBindMouseEnd(double mouseX, double mouseY, int button,
             CallbackInfoReturnable<Boolean> cir) {
         recipeForest$persistFinishedForestBind();

@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = EmiSearchWidget.class, remap = false)
 public abstract class EmiSearchWidgetMixin {
-    @Inject(method = { "keyPressed", INTERMEDIARY_KEY_PRESSED }, at = @At("HEAD"), cancellable = true)
+    @Inject(method = { "keyPressed", INTERMEDIARY_KEY_PRESSED, "m_7933_" }, at = @At("HEAD"), cancellable = true)
     private void recipeForest$saveSearchBookmark(int keyCode, int scanCode, int modifiers,
             CallbackInfoReturnable<Boolean> cir) {
         EmiSearchWidget widget = (EmiSearchWidget) (Object) this;

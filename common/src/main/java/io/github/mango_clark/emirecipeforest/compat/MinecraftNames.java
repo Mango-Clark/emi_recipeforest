@@ -28,6 +28,29 @@ public final class MinecraftNames {
             "net/minecraft/network/chat/Component", "net/minecraft/class_2561",
             "net/minecraft/resources/ResourceLocation", "net/minecraft/class_2960");
 
+    // Forge release JAR resources use SRG names before the loader transforms them.
+    private static final Map<String, String> FORGE_RESOURCE_METHODS = Map.of(
+            "m_6702_()Ljava/util/List;", "children",
+            "m_7856_()V", "init",
+            "m_7933_(III)Z", "keyPressed",
+            "m_7920_(III)Z", "keyReleased",
+            "m_6375_(DDI)Z", "mouseClicked",
+            "m_7379_()V", "onClose",
+            "m_88315_(Lnet/minecraft/client/gui/GuiGraphics;IIF)V", "render");
+
+    static org.objectweb.asm.tree.ClassNode normalizedCopy(org.objectweb.asm.tree.ClassNode node) {
+        org.objectweb.asm.tree.ClassNode copy = new org.objectweb.asm.tree.ClassNode();
+        node.accept(copy);
+        normalizeForgeResourceMethods(copy);
+        return copy;
+    }
+
+    static void normalizeForgeResourceMethods(org.objectweb.asm.tree.ClassNode node) {
+        for (var method : node.methods) {
+            method.name = FORGE_RESOURCE_METHODS.getOrDefault(method.name + method.desc, method.name);
+        }
+    }
+
     private MinecraftNames() {
     }
 

@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class SizedButtonWidgetMixin {
     @Shadow protected ResourceLocation texture;
 
-    @Inject(method = {"renderWidget", "method_48579"}, at = @At("HEAD"))
+    @Inject(method = {"renderWidget", "method_48579", "m_87963_"}, at = @At("HEAD"))
     private void recipeForest$sidebarTexture(GuiGraphics graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if ((Object) this instanceof SidebarButtonAccess sidebar) {
             texture = sidebar.recipeForest$isRoots()

@@ -24,7 +24,7 @@ public abstract class RecipeButtonWidgetMixin {
             "textures/gui/buttons.png");
 
     @Group(name = "recipeForest$buttonTexture", min = 1, max = 1)
-    @Redirect(method = { "render", INTERMEDIARY_RENDER }, at = @At(value = "FIELD",
+    @Redirect(method = { "render", INTERMEDIARY_RENDER, "m_88315_" }, at = @At(value = "FIELD",
             target = "Ldev/emi/emi/EmiRenderHelper;BUTTONS:Lnet/minecraft/resources/ResourceLocation;",
             opcode = Opcodes.GETSTATIC), require = 0)
     private ResourceLocation recipeForest$namedTreeButtonTexture() {
@@ -32,7 +32,7 @@ public abstract class RecipeButtonWidgetMixin {
     }
 
     @Group(name = "recipeForest$buttonTexture", min = 1, max = 1)
-    @Redirect(method = { "render", INTERMEDIARY_RENDER }, at = @At(value = "FIELD",
+    @Redirect(method = { "render", INTERMEDIARY_RENDER, "m_88315_" }, at = @At(value = "FIELD",
             target = "Ldev/emi/emi/EmiRenderHelper;BUTTONS:Lnet/minecraft/class_2960;",
             opcode = Opcodes.GETSTATIC), require = 0)
     private ResourceLocation recipeForest$intermediaryTreeButtonTexture() {

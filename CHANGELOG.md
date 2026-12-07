@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Recognize Forge EMI method names during early compatibility checks.
+
 - Deleted bookmarks remain deleted when EMI stores migration data using a non-UTF-8 default character set.
 
 - Batch tooltips explain scroll direction, rounding, and modifier combinations.
