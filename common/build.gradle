@@ -318,9 +318,9 @@ tasks.register('verifyEmiCompatibilityMatrix') {
                     access: 'public'
             ]
             if (patch >= 22) {
-                contracts['dev.emi.emi.bom.MaterialNode'] = [[
+                contracts['dev.emi.emi.bom.MaterialNode'] << [
                         token: ' catalyst;', descriptor: 'Z', access: 'public'
-                ]]
+                ]
             } else {
                 contracts['dev.emi.emi.bom.TreeCost'] << [
                         token: ' isCatalyst(',
