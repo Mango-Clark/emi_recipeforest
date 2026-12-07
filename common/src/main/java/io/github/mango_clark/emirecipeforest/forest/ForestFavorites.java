@@ -49,17 +49,14 @@ public final class ForestFavorites {
             return;
         }
 
-        // Neither calculation may publish progress if the inventory pass is invalid.
-        ForestCosts.validateAmounts(trees, Map.of(), inventory);
-
-        EmiPlayerInventory emptyInventory = new EmiPlayerInventory(List.of());
-        emptyInventory.inventory.clear();
-        ForestCosts original = ForestCosts.calculateNew(trees, emptyInventory);
+        // Prepare both inventory states before publishing either set of node progress.
+        ForestCosts.SyntheticCosts costs = ForestCosts.prepareSynthetic(trees, inventory);
+        costs.publishOriginal();
         Object2LongMap<EmiRecipe> originalBatches = new Object2LongLinkedOpenHashMap<>();
         Object2LongMap<EmiRecipe> originalAmounts = new Object2LongLinkedOpenHashMap<>();
         countRecipes(trees, originalBatches, originalAmounts);
 
-        ForestCosts remaining = ForestCosts.calculateNew(trees, inventory);
+        costs.publishRemaining();
         Object2LongMap<EmiRecipe> batches = new Object2LongLinkedOpenHashMap<>();
         Object2LongMap<EmiRecipe> amounts = new Object2LongLinkedOpenHashMap<>();
         countRecipes(trees, batches, amounts);
@@ -86,8 +83,8 @@ public final class ForestFavorites {
             return;
         }
 
-        TreeCost originalCost = original.getTotal();
-        TreeCost remainingCost = remaining.getProgress();
+        TreeCost originalCost = costs.original();
+        TreeCost remainingCost = costs.remaining();
         Map<EmiIngredient, FlatMaterialCost> originalCosts = Maps.newHashMap(originalCost.costs);
         Map<EmiIngredient, ChanceMaterialCost> originalChanceCosts = Maps.newHashMap(originalCost.chanceCosts);
         for (FlatMaterialCost cost : remainingCost.costs.values()) {
