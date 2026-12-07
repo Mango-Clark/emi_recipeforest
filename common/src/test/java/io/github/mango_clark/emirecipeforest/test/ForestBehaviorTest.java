@@ -866,6 +866,26 @@ class ForestBehaviorTest {
     }
 
     @Test
+    void malformedSettingsArePreservedWhenSettingsChange() throws Exception {
+        Class<?> bookmarks = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks");
+        Object root = jsonObject();
+        addProperty(root, "schema", 3);
+        Object settings = jsonObject();
+        addProperty(settings, "rootGridColumns", "damaged");
+        jsonAdd(root, "settings", settings);
+        jsonAdd(root, "bookmarks", jsonArray());
+        Path config = gameDirectory.resolve("config/emi_recipeforest.json");
+        Files.createDirectories(config.getParent());
+        String original = gsonString(root);
+        Files.writeString(config, original);
+
+        call(bookmarks, "load", types());
+        call(bookmarks, "setRootGridSize", types(int.class, int.class), 6, 4);
+
+        assertEquals(original, Files.readString(config));
+    }
+
+    @Test
     void quantityDisplayHandlesBoxBoundariesStackSizesAndOverflow() {
         QuantityDisplay zero = QuantityDisplay.decompose(0, 64, true, 27, DisplayMode.ICON);
         assertFalse(zero.hasBoxes());

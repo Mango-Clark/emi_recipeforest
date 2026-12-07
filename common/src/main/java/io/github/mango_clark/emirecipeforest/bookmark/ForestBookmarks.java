@@ -526,7 +526,10 @@ public final class ForestBookmarks {
             } else {
                 loadLegacyBookmarks(root);
             }
-            protectConfig = false;
+            protectConfig = hasMalformedSettings(root);
+            if (protectConfig) {
+                Constants.LOG.warn("Preserving RecipeForest configuration with malformed settings in {}", path);
+            }
             if (schema != SCHEMA_VERSION && !preserveMalformedLegacyBindings) {
                 save();
             }
@@ -808,6 +811,57 @@ public final class ForestBookmarks {
             }
         } catch (Exception exception) {
             Constants.LOG.warn("Skipping invalid RecipeForest bookmark", exception);
+        }
+    }
+
+    private static boolean hasMalformedSettings(JsonObject root) {
+        if (!root.has("settings")) {
+            return false;
+        }
+        if (!root.get("settings").isJsonObject()) {
+            return true;
+        }
+        JsonObject settings = root.getAsJsonObject("settings");
+        try {
+            for (String key : List.of("rootGridColumns", "rootGridRows", "listLength", "maxRoots",
+                    "forestKeyCode", "stacksPerBox")) {
+                if (settings.has(key)) {
+                    settings.get(key).getAsInt();
+                }
+            }
+            if (settings.has("resolutionScope")) {
+                ResolutionScope.valueOf(settings.get("resolutionScope").getAsString());
+            }
+            if (settings.has("rootLayout")) {
+                RootLayout.valueOf(settings.get("rootLayout").getAsString());
+            }
+            if (settings.has("quantityMode")) {
+                QuantityMode.valueOf(settings.get("quantityMode").getAsString());
+            }
+            if (settings.has("boxEnabled")) {
+                String value = settings.get("boxEnabled").getAsString();
+                if (!"true".equalsIgnoreCase(value) && !"false".equalsIgnoreCase(value)) {
+                    return true;
+                }
+            }
+            if (settings.has("forestBindings")) {
+                if (!settings.get("forestBindings").isJsonArray()) {
+                    return true;
+                }
+                JsonArray bindings = settings.getAsJsonArray("forestBindings");
+                if (bindings.size() > MAX_FOREST_BINDINGS) {
+                    return true;
+                }
+                for (JsonElement element : bindings) {
+                    JsonObject binding = element.getAsJsonObject();
+                    new ForestBinding(BindingType.valueOf(binding.get("type").getAsString()),
+                            binding.get("name").getAsString(), binding.get("value").getAsInt(),
+                            binding.get("modifiers").getAsInt());
+                }
+            }
+            return false;
+        } catch (RuntimeException exception) {
+            return true;
         }
     }
 
