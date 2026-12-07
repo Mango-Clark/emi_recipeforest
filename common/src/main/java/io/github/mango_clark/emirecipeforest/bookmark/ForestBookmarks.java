@@ -40,6 +40,7 @@ import io.github.mango_clark.emirecipeforest.screen.RecipeForestTextures;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Items;
 
 /** Search and forest favorites, addon settings, and the legacy bookmark backup. */
@@ -64,6 +65,7 @@ public final class ForestBookmarks {
     private static String migrationReceipt;
     private static JsonObject preservedLegacyRoot;
     private static boolean protectConfig;
+    private static boolean dirty;
     private static int rootGridColumns = 8;
     private static int rootGridRows = 2;
     private static int listLength = DEFAULT_LIST_LENGTH;
@@ -460,6 +462,9 @@ public final class ForestBookmarks {
     }
 
     private static void loadOnClientThread() {
+        if (dirty && !save()) {
+            return;
+        }
         loadFromDisk();
         migrate();
         ForestBind.INSTANCE.reloadFromBookmarks();
@@ -531,7 +536,7 @@ public final class ForestBookmarks {
     }
 
     /** Persists addon configuration and bookmarks with an atomic replacement when supported. */
-    public static void save() {
+    public static boolean save() {
         JsonObject root = new JsonObject();
         root.addProperty("schema", SCHEMA_VERSION);
         root.addProperty("favoritesMigrated", migrated);
@@ -572,15 +577,24 @@ public final class ForestBookmarks {
         }
         root.add("bookmarks", bookmarks);
 
-        writeRoot(root);
+        boolean success = writeRoot(root);
+        boolean wasDirty = dirty;
+        dirty = !success && !protectConfig;
+        if (!success && !wasDirty) {
+            Minecraft client = Minecraft.getInstance();
+            if (client.player != null) {
+                client.player.displayClientMessage(Component.translatable("message.emi_recipeforest.save_failed"), false);
+            }
+        }
         EmiScreenManager.repopulatePanels(SidebarType.FAVORITES);
+        return success;
     }
 
-    private static void writeRoot(JsonObject root) {
+    private static boolean writeRoot(JsonObject root) {
         Path target = path();
         if (protectConfig) {
             Constants.LOG.warn("Not overwriting unreadable RecipeForest configuration {}; back it up or repair it before restarting", target);
-            return;
+            return false;
         }
         Path temporary = target.resolveSibling(target.getFileName() + ".tmp");
         try {
@@ -591,8 +605,10 @@ public final class ForestBookmarks {
             } catch (AtomicMoveNotSupportedException exception) {
                 Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
             }
+            return true;
         } catch (IOException exception) {
             Constants.LOG.error("Could not save RecipeForest bookmarks to {}", target, exception);
+            return false;
         }
     }
 
@@ -710,9 +726,12 @@ public final class ForestBookmarks {
         migrated = true;
         if (preservedLegacyRoot != null) {
             preservedLegacyRoot.addProperty("favoritesMigrated", true);
-            writeRoot(preservedLegacyRoot);
+            if (!writeRoot(preservedLegacyRoot)) {
+                migrated = false;
+                preservedLegacyRoot.addProperty("favoritesMigrated", false);
+            }
         } else {
-            save();
+            if (!save()) migrated = false;
         }
     }
 

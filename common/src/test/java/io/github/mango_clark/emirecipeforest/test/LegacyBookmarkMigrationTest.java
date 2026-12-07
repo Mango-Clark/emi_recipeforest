@@ -17,6 +17,26 @@ import org.junit.jupiter.params.provider.CsvSource;
 class LegacyBookmarkMigrationTest {
     @TempDir Path directory;
 
+    @Test
+    void settingsRemainInMemoryUntilFailedWriteCanBeRetried() throws Exception {
+        try (IsolatedEmiRuntime runtime = new IsolatedEmiRuntime()) {
+            Path config = directory.resolve("config/emi_recipeforest.json");
+            Files.createDirectories(config.getParent());
+            Class<?> minecraft = runtime.type("net.minecraft.client.Minecraft");
+            minecraft.getField("gameDirectory").set(minecraft.getMethod("getInstance").invoke(null), directory.toFile());
+            Class<?> bookmarks = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks");
+            bookmarks.getMethod("load").invoke(null);
+            Path blocked = Files.createDirectory(config.resolveSibling("emi_recipeforest.json.tmp"));
+            bookmarks.getMethod("setListLength", int.class).invoke(null, 12);
+            bookmarks.getMethod("load").invoke(null);
+            assertEquals(12, bookmarks.getMethod("getListLength").invoke(null));
+            Files.delete(blocked);
+            bookmarks.getMethod("load").invoke(null);
+            assertEquals(12, bookmarks.getMethod("getListLength").invoke(null));
+            assertTrue(Files.exists(config));
+        }
+    }
+
     @ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
     void unsupportedOrDamagedConfigurationSurvivesSettingsChanges(boolean unsupported) throws Exception {
@@ -215,6 +235,10 @@ class LegacyBookmarkMigrationTest {
             assertTrue(Files.isRegularFile(emiFile));
             assertEquals(encoded, Files.readString(config));
             assertEquals(3, favorites.size());
+            var migratedFlag = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks")
+                    .getDeclaredField("migrated");
+            migratedFlag.setAccessible(true);
+            assertEquals(false, migratedFlag.getBoolean(null));
             var decode = gson.getMethod("fromJson", String.class, Class.class);
             var diskFavorites = json.getMethod("getAsJsonArray", String.class);
             if (preexistingCopy) {
