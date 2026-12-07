@@ -31,6 +31,7 @@ import dev.emi.emi.screen.tooltip.TagTooltipComponent;
 import dev.emi.emi.api.render.EmiTexture;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.bom.MaterialTree;
+import dev.emi.emi.bom.FoldState;
 import dev.emi.emi.screen.EmiScreenManager;
 import io.github.mango_clark.emirecipeforest.Constants;
 import io.github.mango_clark.emirecipeforest.forest.ForestManager;
@@ -526,9 +527,9 @@ public final class ForestBookmarks {
             } else {
                 loadLegacyBookmarks(root);
             }
-            protectConfig = hasMalformedSettings(root);
+            protectConfig = hasMalformedSettings(root) || hasMalformedBookmarks(root, schema);
             if (protectConfig) {
-                Constants.LOG.warn("Preserving RecipeForest configuration with malformed settings in {}", path);
+                Constants.LOG.warn("Preserving RecipeForest configuration with malformed data in {}", path);
             }
             if (schema != SCHEMA_VERSION && !preserveMalformedLegacyBindings) {
                 save();
@@ -812,6 +813,69 @@ public final class ForestBookmarks {
         } catch (Exception exception) {
             Constants.LOG.warn("Skipping invalid RecipeForest bookmark", exception);
         }
+    }
+
+    private static boolean hasMalformedBookmarks(JsonObject root, int schema) {
+        try {
+            if (schema == SCHEMA_VERSION) {
+                if (root.has("bookmarks")) {
+                    for (JsonElement entry : root.getAsJsonArray("bookmarks")) {
+                        JsonObject bookmark = entry.getAsJsonObject();
+                        String type = bookmark.get("type").getAsString();
+                        if ("search".equals(type)) {
+                            if (bookmark.get("query").getAsString().isBlank()) return true;
+                        } else if ("tree".equals(type)) {
+                            if (malformedTreeBookmark(bookmark)) return true;
+                        } else {
+                            return true;
+                        }
+                    }
+                }
+            } else {
+                if (root.has("searches")) {
+                    for (JsonElement search : root.getAsJsonArray("searches")) {
+                        if (search.getAsString().isBlank()) return true;
+                    }
+                }
+                if (root.has("trees")) {
+                    for (JsonElement tree : root.getAsJsonArray("trees")) {
+                        if (malformedTreeBookmark(tree.getAsJsonObject())) return true;
+                    }
+                }
+            }
+            return false;
+        } catch (RuntimeException exception) {
+            return true;
+        }
+    }
+
+    private static boolean malformedTreeBookmark(JsonObject tree) {
+        if (tree.has("name")) tree.get("name").getAsString();
+        if (tree.has("selected")) tree.get("selected").getAsInt();
+        if (tree.has("crafting")) {
+            String value = tree.get("crafting").getAsString();
+            if (!"true".equalsIgnoreCase(value) && !"false".equalsIgnoreCase(value)) return true;
+        }
+        if (!tree.has("roots")) return true;
+        JsonArray roots = tree.getAsJsonArray("roots");
+        if (roots.size() == 0) return true;
+        for (JsonElement entry : roots) {
+            JsonObject root = entry.getAsJsonObject();
+            if (root.get("recipe").getAsString().isBlank()) return true;
+            if (root.has("batches") && root.get("batches").getAsLong() < 1) return true;
+            if (root.has("folds")) {
+                JsonObject folds = root.getAsJsonObject("folds");
+                for (String path : folds.keySet()) FoldState.valueOf(folds.get(path).getAsString());
+            }
+            if (root.has("resolutions")) {
+                for (JsonElement resolution : root.getAsJsonArray("resolutions")) {
+                    JsonObject object = resolution.getAsJsonObject();
+                    if (!object.has("ingredient") || object.get("ingredient") == null) return true;
+                    if (object.has("recipe")) object.get("recipe").getAsString();
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean hasMalformedSettings(JsonObject root) {

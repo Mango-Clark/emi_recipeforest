@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Configuration files containing malformed saved bookmarks are preserved when settings change.
+
 - Configuration files with malformed settings are preserved when settings change.
 
 - Reloaded sidebars refresh after the EMI worker finishes, even if its completion callback runs early.
