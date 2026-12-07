@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Deleted bookmarks remain deleted when EMI stores migration data using a non-UTF-8 default character set.
+- Reloaded sidebars refresh after the EMI worker finishes, even if its completion callback runs early.
+
 - Root sidebar cards are reused between forest changes.
 
 - Partly consumed chance remainders no longer supply the same materials to later roots twice.

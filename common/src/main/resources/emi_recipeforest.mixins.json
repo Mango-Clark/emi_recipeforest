@@ -16,6 +16,7 @@
     "RecipeTreeButtonWidgetMixin",
     "EmiReloadManagerMixin",
     "EmiReloadWorkerMixin",
+    "MinecraftReloadMixin",
     "EmiFavoritesMixin",
     "EmiFavoriteMixin",
     "SidebarTypeMixin",
