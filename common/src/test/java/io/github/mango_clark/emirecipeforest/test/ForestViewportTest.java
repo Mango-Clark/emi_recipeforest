@@ -1,6 +1,7 @@
 package io.github.mango_clark.emirecipeforest.test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -8,6 +9,15 @@ import org.junit.jupiter.api.Test;
 import io.github.mango_clark.emirecipeforest.screen.ForestViewport;
 
 class ForestViewportTest {
+    @Test
+    void visibleBoundsRespectPanZoomAndScreenEdges() {
+        assertTrue(ForestViewport.visible(-10, -10, 10, 10, 100, 100, 0, 0, 1, 200, 200));
+        assertFalse(ForestViewport.visible(-10, -10, 10, 10, 100, 100, 200, 0, 1, 200, 200));
+        assertTrue(ForestViewport.visible(-10, -10, 10, 10, 100, 100, -210, 0, 0.5, 200, 200));
+        assertFalse(ForestViewport.visible(-10, -10, 10, 10, 100, 100, -211, 0, 0.5, 200, 200));
+        assertFalse(ForestViewport.visible(-10, -10, 10, 10, 100, 100, 0, 300, 1, 200, 200));
+    }
+
     @Test
     void nodePixelWidthIsUsedOnce() {
         ForestViewport bounds = new ForestViewport();
