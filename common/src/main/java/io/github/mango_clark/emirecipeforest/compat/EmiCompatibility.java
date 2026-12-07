@@ -220,6 +220,7 @@ public final class EmiCompatibility {
                 requirePrivateField(targetClass, "panels", "Ljava/util/List;", true, missing);
                 requirePrivateField(targetClass, "lastExclusion", "Ljava/util/List;", true, missing);
                 requireMethod(targetClass, "recalculate", "()V", true, missing);
+                requireMethod(targetClass, "render", "(Ldev/emi/emi/runtime/EmiDrawContext;IIF)V", true, missing);
                 requirePrivateMethod(targetClass, "updateSidebarButtons", "()V", true, missing);
                 requirePrivateMethod(targetClass, "renderDraggedStack",
                         "(Ldev/emi/emi/runtime/EmiDrawContext;IIFLdev/emi/emi/screen/EmiScreenBase;)V", true, missing);

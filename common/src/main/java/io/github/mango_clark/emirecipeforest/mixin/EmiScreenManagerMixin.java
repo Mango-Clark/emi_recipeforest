@@ -70,6 +70,12 @@ public abstract class EmiScreenManagerMixin {
         });
     }
 
+    @Inject(method = "render", at = @At("HEAD"))
+    private static void recipeForest$advancePreview(EmiDrawContext context, int mouseX, int mouseY,
+            float delta, CallbackInfo ci) {
+        BookmarkPreview.advanceSearchFrame();
+    }
+
     @Inject(method = "repopulatePanels", at = @At("HEAD"))
     private static void recipeForest$invalidatePreview(SidebarType type, CallbackInfo ci) {
         SidebarPanel searchPanel = EmiScreenManager.getSearchPanel();

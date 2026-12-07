@@ -9,6 +9,8 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
@@ -26,7 +28,9 @@ import io.github.mango_clark.emirecipeforest.forest.RootSnapshot;
 /** Resolves bookmark previews without changing the current EMI search or forest. */
 public final class BookmarkPreview {
     private static final int MAX_CACHED_SEARCHES = 128;
-    private static final int MAX_SEARCHED_INGREDIENTS = 2048;
+    private static final int SEARCHES_PER_FRAME = 256;
+    private static final Semaphore SEARCH_FRAME = new Semaphore(0);
+    private static final AtomicLong SEARCH_GENERATION = new AtomicLong();
     private static final int MAX_SEARCH_RESULTS = 63;
     private static final ThreadPoolExecutor SEARCH_WORKER = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(32), task -> {
@@ -50,6 +54,7 @@ public final class BookmarkPreview {
 
     /** Clears searches after EMI repopulates a sidebar whose contents may have changed. */
     public static synchronized void invalidateSearch() {
+        SEARCH_GENERATION.incrementAndGet();
         SEARCHES.clear();
         SEARCH_WORKER.getQueue().clear();
         source = null;
@@ -61,6 +66,11 @@ public final class BookmarkPreview {
         if (source != null && source == EmiSidebars.getStacks(SidebarType.FAVORITES)) {
             invalidateSearch();
         }
+    }
+
+    /** Allows one bounded batch of preview searches for this rendered frame. */
+    public static void advanceSearchFrame() {
+        if (SEARCH_FRAME.availablePermits() == 0) SEARCH_FRAME.release();
     }
 
     /** Returns matches in the same source order as restoring the saved search. */
@@ -93,7 +103,8 @@ public final class BookmarkPreview {
         CompletableFuture<List<EmiStack>> cached = SEARCHES.get(key);
         if (cached == null) {
             try {
-                cached = CompletableFuture.supplyAsync(() -> calculateSearch(query, currentSource, limit), SEARCH_WORKER)
+                long generation = SEARCH_GENERATION.get();
+                cached = CompletableFuture.supplyAsync(() -> calculateSearch(query, currentSource, limit, generation), SEARCH_WORKER)
                         .exceptionally(exception -> List.of());
             } catch (RejectedExecutionException exception) {
                 return List.of();
@@ -106,10 +117,19 @@ public final class BookmarkPreview {
         return cached.getNow(List.of());
     }
 
-    private static List<EmiStack> calculateSearch(String query, List<? extends EmiIngredient> ingredients, int limit) {
+    private static List<EmiStack> calculateSearch(String query, List<? extends EmiIngredient> ingredients, int limit, long generation) {
         EmiSearch.CompiledQuery compiled = new EmiSearch.CompiledQuery(query);
         List<EmiStack> matches = new ArrayList<>();
-        for (int i = 0; i < MAX_SEARCHED_INGREDIENTS && i < ingredients.size(); i++) {
+        for (int i = 0; i < ingredients.size(); i++) {
+            if (i % SEARCHES_PER_FRAME == 0) {
+                try {
+                    SEARCH_FRAME.acquire();
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    return List.of();
+                }
+            }
+            if (generation != SEARCH_GENERATION.get()) return List.of();
             List<EmiStack> stacks = ingredients.get(i).getEmiStacks();
             if (compiled.isEmpty()) {
                 for (EmiStack stack : stacks) {

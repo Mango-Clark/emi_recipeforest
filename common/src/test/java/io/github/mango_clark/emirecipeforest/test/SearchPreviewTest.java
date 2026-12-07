@@ -26,6 +26,7 @@ class SearchPreviewTest {
                     .getMethod("search", String.class);
             try {
                 assertTrue(((List<?>) preview.invoke(null, "query")).isEmpty());
+                advanceFrame(runtime);
                 assertTrue(entered.await(1, TimeUnit.SECONDS));
                 source.set(null, List.of(newStack));
                 assertTrue(((List<?>) preview.invoke(null, "query")).isEmpty());
@@ -33,6 +34,7 @@ class SearchPreviewTest {
                 List<?> result = List.of();
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
                 while (result.isEmpty() && System.nanoTime() < deadline) {
+                    advanceFrame(runtime);
                     result = (List<?>) preview.invoke(null, "query");
                     if (result.isEmpty()) Thread.sleep(10);
                 }
@@ -44,21 +46,34 @@ class SearchPreviewTest {
     }
 
     @Test
-    void limitsTheNumberOfIngredientsScanned() throws Exception {
+    void scansBeyondTheOldLimitInOrderAcrossFrames() throws Exception {
         try (IsolatedEmiRuntime runtime = new IsolatedEmiRuntime()) {
             List<Object> stacks = new ArrayList<>();
             for (int i = 0; i < 3000; i++) stacks.add(runtime.stack("item" + i, 1));
             runtime.type("dev.emi.emi.screen.EmiScreenManager").getField("searchSource").set(null, stacks);
             Class<?> search = runtime.type("dev.emi.emi.search.EmiSearch");
-            search.getField("matches").setBoolean(null, false);
+            search.getField("matchAfter").setInt(null, 2500);
             var calls = (java.util.concurrent.atomic.AtomicInteger) search.getField("calls").get(null);
             var preview = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.BookmarkPreview")
-                    .getMethod("search", String.class);
-            preview.invoke(null, "missing");
+                    .getMethod("searchTooltip", String.class);
+            assertTrue(((List<?>) preview.invoke(null, "query")).isEmpty());
+            advanceFrame(runtime);
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
-            while (calls.get() < 2048 && System.nanoTime() < deadline) Thread.sleep(10);
-            assertEquals(2048, calls.get());
+            while (calls.get() < 256 && System.nanoTime() < deadline) Thread.sleep(1);
+            assertEquals(256, calls.get());
+            List<?> result = List.of();
+            while (result.isEmpty() && System.nanoTime() < deadline) {
+                advanceFrame(runtime);
+                result = (List<?>) preview.invoke(null, "query");
+                Thread.sleep(2);
+            }
+            assertEquals(stacks.subList(2500, 2563), result);
         }
+    }
+
+    private static void advanceFrame(IsolatedEmiRuntime runtime) throws Exception {
+        runtime.type("io.github.mango_clark.emirecipeforest.bookmark.BookmarkPreview")
+                .getMethod("advanceSearchFrame").invoke(null);
     }
 
     @Test
@@ -78,11 +93,13 @@ class SearchPreviewTest {
             try {
                 var initial = executor.submit(() -> (List<?>) preview.invoke(null, "query"));
                 assertTrue(initial.get(1, TimeUnit.SECONDS).isEmpty());
+                advanceFrame(runtime);
                 assertTrue(entered.await(1, TimeUnit.SECONDS));
                 proceed.countDown();
                 List<?> result = List.of();
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
                 while (result.isEmpty() && System.nanoTime() < deadline) {
+                    advanceFrame(runtime);
                     result = (List<?>) preview.invoke(null, "query");
                     if (result.isEmpty()) Thread.sleep(10);
                 }
@@ -92,6 +109,7 @@ class SearchPreviewTest {
                 List<?> tooltipResult = List.of();
                 deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
                 while (tooltipResult.isEmpty() && System.nanoTime() < deadline) {
+                    advanceFrame(runtime);
                     tooltipResult = (List<?>) tooltip.invoke(null, "query");
                     if (tooltipResult.isEmpty()) Thread.sleep(10);
                 }
