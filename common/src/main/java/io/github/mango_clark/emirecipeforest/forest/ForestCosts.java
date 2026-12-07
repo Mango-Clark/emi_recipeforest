@@ -60,11 +60,39 @@ public final class ForestCosts {
         // Publish only after both passes succeed, including deferred native node progress.
         copyCosts(nextTotal, total);
         copyCosts(nextProgress, progress);
-        progressAccumulator.updates.forEach((node, update) -> {
+        publishProgress(progressAccumulator);
+    }
+
+    /** Calculates both inventory states without publishing partial node progress. */
+    static SyntheticCosts prepareSynthetic(List<MaterialTree> trees, EmiPlayerInventory inventory) {
+        Accumulator original = new Accumulator(new TreeCost());
+        Accumulator remaining = withInventory(new TreeCost(), inventory);
+        calculateTrees(original, trees, Map.of(), true);
+        calculateTrees(remaining, trees, Map.of(), true);
+        return new SyntheticCosts(original, remaining);
+    }
+
+    private static void publishProgress(Accumulator accumulator) {
+        accumulator.updates.forEach((node, update) -> {
             node.progress = update.progress;
             node.totalNeeded = update.totalNeeded;
             node.neededBatches = update.neededBatches;
         });
+    }
+
+    static final class SyntheticCosts {
+        private final Accumulator original;
+        private final Accumulator remaining;
+
+        private SyntheticCosts(Accumulator original, Accumulator remaining) {
+            this.original = original;
+            this.remaining = remaining;
+        }
+
+        TreeCost original() { return original.result; }
+        TreeCost remaining() { return remaining.result; }
+        void publishOriginal() { publishProgress(original); }
+        void publishRemaining() { publishProgress(remaining); }
     }
 
     private static Accumulator withInventory(TreeCost nextProgress, EmiPlayerInventory inventory) {
