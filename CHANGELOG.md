@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Deleted bookmarks remain deleted when EMI stores migration data using a non-UTF-8 default character set.
+
+- Batch tooltips explain scroll direction, rounding, and modifier combinations.
+
 - A reload finishing during a pending refresh remains queued for the next client tick.
 
 - Crafting favorites reuse their calculated forest costs while preserving overflow recovery.
