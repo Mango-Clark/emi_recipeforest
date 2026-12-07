@@ -46,16 +46,26 @@ class LegacyBookmarkMigrationTest {
             Object codec = gson.getConstructor().newInstance();
             Object future = json.getConstructor().newInstance();
             json.getMethod("addProperty", String.class, Number.class).invoke(future, "schema", 4);
+            Class<?> array = runtime.type("com.google.gson.JsonArray");
+            Object legacySearches = array.getConstructor().newInstance();
+            array.getMethod("add", String.class).invoke(legacySearches, "legacy-query");
+            json.getMethod("add", String.class, runtime.type("com.google.gson.JsonElement"))
+                    .invoke(future, "searches", legacySearches);
             String original = unsupported ? (String) gson.getMethod("toJson", Object.class).invoke(codec, future) : "{broken";
             Path config = directory.resolve("config/emi_recipeforest.json");
             Files.createDirectories(config.getParent());
             Files.writeString(config, original);
+            Path emiFile = directory.resolve("emi.json");
+            String modernFavorites = "{\"favorites\":[{\"test\":\"keep\"}]}";
+            Files.writeString(emiFile, modernFavorites);
+            runtime.type("dev.emi.emi.runtime.EmiPersistentData").getField("FILE").set(null, emiFile.toFile());
             Class<?> minecraft = runtime.type("net.minecraft.client.Minecraft");
             minecraft.getField("gameDirectory").set(minecraft.getMethod("getInstance").invoke(null), directory.toFile());
             Class<?> bookmarks = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks");
             bookmarks.getMethod("load").invoke(null);
             bookmarks.getMethod("setListLength", int.class).invoke(null, 12);
             assertEquals(original, Files.readString(config));
+            assertEquals(modernFavorites, Files.readString(emiFile));
             Path backup = config.resolveSibling("emi_recipeforest.json.backup");
             Files.move(config, backup);
             bookmarks.getMethod("load").invoke(null);
