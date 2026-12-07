@@ -19,6 +19,7 @@ import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent
 /** Supplies live roots to EMI's sidebar. */
 public final class ForestSidebar {
     private static final Map<MaterialTree, RootCard> rootCards = new IdentityHashMap<>();
+    private static List<RootCard> cachedCards = List.of();
 
     private ForestSidebar() {
     }
@@ -29,6 +30,21 @@ public final class ForestSidebar {
 
     public static List<? extends EmiIngredient> rootCards() {
         List<MaterialTree> trees = ForestManager.getTrees();
+        if (trees.size() == cachedCards.size()) {
+            boolean unchanged = true;
+            for (int i = 0; i < trees.size(); i++) {
+                MaterialTree tree = trees.get(i);
+                RootCard card = cachedCards.get(i);
+                if (card.tree != tree || card.getRecipe() != tree.goal.recipe
+                        || !card.getStack().equals(tree.goal.ingredient)) {
+                    unchanged = false;
+                    break;
+                }
+            }
+            if (unchanged) {
+                return cachedCards;
+            }
+        }
         Set<MaterialTree> liveTrees = Collections.newSetFromMap(new IdentityHashMap<>(trees.size()));
         liveTrees.addAll(trees);
         rootCards.keySet().removeIf(tree -> !liveTrees.contains(tree));
@@ -41,7 +57,8 @@ public final class ForestSidebar {
             }
             cards.add(card);
         }
-        return cards;
+        cachedCards = List.copyOf(cards);
+        return cachedCards;
     }
 
     /** A native recipe favorite retaining the identity of a live forest root. */
