@@ -63,6 +63,7 @@ public final class ForestBookmarks {
     private static boolean migrated;
     private static String migrationReceipt;
     private static JsonObject preservedLegacyRoot;
+    private static boolean protectConfig;
     private static int rootGridColumns = 8;
     private static int rootGridRows = 2;
     private static int listLength = DEFAULT_LIST_LENGTH;
@@ -469,6 +470,7 @@ public final class ForestBookmarks {
         migrated = false;
         migrationReceipt = null;
         preservedLegacyRoot = null;
+        protectConfig = false;
         rootGridColumns = 8;
         rootGridRows = 2;
         listLength = DEFAULT_LIST_LENGTH;
@@ -479,9 +481,10 @@ public final class ForestBookmarks {
         boxEnabled = true;
         stacksPerBox = 27;
         Path path = path();
-        if (!Files.isRegularFile(path)) {
+        if (Files.notExists(path)) {
             return;
         }
+        protectConfig = true;
         try {
             JsonObject root = GSON.fromJson(Files.readString(path, StandardCharsets.UTF_8), JsonObject.class);
             int schema = root == null ? -1 : intValue(root, "schema", -1);
@@ -518,6 +521,7 @@ public final class ForestBookmarks {
             } else {
                 loadLegacyBookmarks(root);
             }
+            protectConfig = false;
             if (schema != SCHEMA_VERSION && !preserveMalformedLegacyBindings) {
                 save();
             }
@@ -574,6 +578,10 @@ public final class ForestBookmarks {
 
     private static void writeRoot(JsonObject root) {
         Path target = path();
+        if (protectConfig) {
+            Constants.LOG.warn("Not overwriting unreadable RecipeForest configuration {}; back it up or repair it before restarting", target);
+            return;
+        }
         Path temporary = target.resolveSibling(target.getFileName() + ".tmp");
         try {
             Files.createDirectories(target.getParent());

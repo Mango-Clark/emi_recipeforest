@@ -17,6 +17,37 @@ import org.junit.jupiter.params.provider.CsvSource;
 class LegacyBookmarkMigrationTest {
     @TempDir Path directory;
 
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    void unsupportedOrDamagedConfigurationSurvivesSettingsChanges(boolean unsupported) throws Exception {
+        try (IsolatedEmiRuntime runtime = new IsolatedEmiRuntime()) {
+            Class<?> json = runtime.type("com.google.gson.JsonObject");
+            Class<?> gson = runtime.type("com.google.gson.Gson");
+            Object codec = gson.getConstructor().newInstance();
+            Object future = json.getConstructor().newInstance();
+            json.getMethod("addProperty", String.class, Number.class).invoke(future, "schema", 4);
+            String original = unsupported ? (String) gson.getMethod("toJson", Object.class).invoke(codec, future) : "{broken";
+            Path config = directory.resolve("config/emi_recipeforest.json");
+            Files.createDirectories(config.getParent());
+            Files.writeString(config, original);
+            Class<?> minecraft = runtime.type("net.minecraft.client.Minecraft");
+            minecraft.getField("gameDirectory").set(minecraft.getMethod("getInstance").invoke(null), directory.toFile());
+            Class<?> bookmarks = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks");
+            bookmarks.getMethod("load").invoke(null);
+            bookmarks.getMethod("setListLength", int.class).invoke(null, 12);
+            assertEquals(original, Files.readString(config));
+            Path backup = config.resolveSibling("emi_recipeforest.json.backup");
+            Files.move(config, backup);
+            bookmarks.getMethod("load").invoke(null);
+            bookmarks.getMethod("setListLength", int.class).invoke(null, 12);
+            assertEquals(original, Files.readString(backup));
+            Object saved = gson.getMethod("fromJson", String.class, Class.class).invoke(codec, Files.readString(config), json);
+            Object settings = json.getMethod("getAsJsonObject", String.class).invoke(saved, "settings");
+            Object listLength = json.getMethod("get", String.class).invoke(settings, "listLength");
+            assertEquals(12, runtime.type("com.google.gson.JsonElement").getMethod("getAsInt").invoke(listLength));
+        }
+    }
+
     @Test
     void cp949ReceiptKeepsDeletedFavoritesDeleted() throws Exception {
         try (IsolatedEmiRuntime runtime = new IsolatedEmiRuntime()) {
