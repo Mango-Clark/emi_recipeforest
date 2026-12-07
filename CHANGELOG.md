@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Deleted bookmarks remain deleted when EMI stores migration data using a non-UTF-8 default character set.
 - Partly consumed chance remainders no longer supply the same materials to later roots twice.
+- Chance-based demand can use both chance and guaranteed remainders of the same material.
 - Resolving a recipe preserves fold states on other branches of the forest.
 - Failed settings writes retain the in-memory changes for retry and report the failure in game.
 - Unsupported or unreadable RecipeForest configuration files are preserved when settings change.

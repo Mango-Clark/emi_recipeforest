@@ -251,6 +251,19 @@ class ForestCostsOverflowTest {
     }
 
     @Test
+    void chanceDemandUsesBothChanceAndGuaranteedRemainders() throws Exception {
+        Object chanceProducer = tree("mixed-chance-producer", 1, chanceStack("mixed-source", 1, 0.5F));
+        remainder(chanceProducer, "mixed-return", 4);
+        Object flatProducer = tree("mixed-flat-producer", 1, runtime.stack("flat-source", 1));
+        remainder(flatProducer, "mixed-return", 4);
+        Object consumer = tree("mixed-consumer", 1, chanceStack("mixed-return", 1, 0.5F));
+        set(consumer, "batches", 10L);
+        Object total = result(calculate(List.of(chanceProducer, flatProducer, consumer), null), "getTotal");
+        assertTrue(!((Map<?, ?>) get(total, "chanceCosts")).containsKey(runtime.stack("mixed-return", 1)));
+        assertEquals(1L, amount(((Map<?, ?>) get(total, "remainders")).get(runtime.stack("mixed-return", 1))));
+    }
+
+    @Test
     void partiallyConsumedChanceRemainderIsNotReusedByLaterRoots() throws Exception {
         Object producer = tree("chance-producer", 1, chanceStack("source", 1, 0.5F));
         remainder(producer, "shared-return", 4);
