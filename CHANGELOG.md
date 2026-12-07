@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Update the Java setup action to pick up security fixes in its dependencies.
+
 ### Added
 
 - Download manually published test builds for Minecraft 1.21.1 and 1.20.1 from GitHub Releases.
