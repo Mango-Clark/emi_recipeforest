@@ -24,4 +24,16 @@ class ReloadCompletionTest {
         completion.consume(() -> true, refreshed::incrementAndGet);
         assertEquals(2, refreshed.get());
     }
+    @Test
+    void requestDuringReadinessCheckIsNotLost() {
+        ReloadCompletion completion = new ReloadCompletion();
+        AtomicInteger refreshed = new AtomicInteger();
+        completion.request();
+        completion.consume(() -> {
+            completion.request();
+            return true;
+        }, refreshed::incrementAndGet);
+        completion.consume(() -> true, refreshed::incrementAndGet);
+        assertEquals(2, refreshed.get());
+    }
 }
