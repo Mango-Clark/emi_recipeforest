@@ -174,6 +174,9 @@
          </artifact>
       </component>
       <component group="net.neoforged" name="neoforge" version="21.1.262">
+         <artifact name="neoforge-21.1.262-moddev-config.json">
+            <sha256 value="4b9fe62fae2d4b5129ea406d373f593c0d96af60ca76e727b635a41744e09846" origin="NeoForged Maven"/>
+         </artifact>
          <artifact name="neoforge-21.1.262-universal.jar">
             <sha256 value="4070305f97a08409d9b4e714f619f0ec2d97d29c9939ef43a89d927259942f98" origin="Official Maven repository"/>
          </artifact>
