@@ -255,19 +255,14 @@ public final class ForestCosts {
             }
         }
 
-        private Fraction takeChancedRemainder(EmiStack stack, Fraction desired,
-                boolean catalyst, Chance chance) {
+        private Fraction takeChancedRemainder(EmiStack stack, Fraction desired, boolean catalyst) {
             ExactChanceMaterialCost chanced = (ExactChanceMaterialCost) result.chanceRemainders.get(stack);
             if (chanced != null) {
                 Fraction effective = chanced.expected;
                 Fraction given = effective.min(desired);
                 if (!catalyst) {
-                    Fraction leftover = effective.compareTo(desired) >= 0
-                            ? effective.subtract(desired)
-                            : effective.subtract(given.multiply(chance.value));
-                    // EMI's partial-consumption formula can produce a negative
-                    // leftover for production factors above one. It is depleted,
-                    // so do not retain an unusable negative remainder.
+                    // Both quantities are expectations; EMI applies the chance twice here.
+                    Fraction leftover = effective.subtract(given);
                     if (leftover.signum() <= 0) {
                         result.chanceRemainders.remove(stack);
                     } else {
@@ -349,7 +344,7 @@ public final class ForestCosts {
             for (EmiStack stack : ingredientStacks) {
                 if (chance.chanced) {
                     Fraction desired = ForestAmounts.checkExpected(Fraction.of(amount).multiply(chance.value));
-                    Fraction given = takeChancedRemainder(stack, desired, catalyst, chance);
+                    Fraction given = takeChancedRemainder(stack, desired, catalyst);
                     if (given.signum() > 0) {
                         if (given.compareTo(desired) == 0) {
                             amount = 0;
