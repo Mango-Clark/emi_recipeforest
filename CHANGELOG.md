@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Unsupported or unreadable RecipeForest configuration files are preserved when settings change.
 - Saved search previews run in the background with limits on scanned entries and displayed results.
 - Crafting favorites refresh when forest costs or crafting mode change without an inventory change.
 - Roots can be dropped after the last card even when their sidebar is full.
