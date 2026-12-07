@@ -37,3 +37,18 @@ loom {
         }
     }
 }
+
+// A successful remap must produce an installable mod, not an empty archive.
+tasks.register('verifyRemappedJar') {
+    dependsOn tasks.named('remapJar')
+    doLast {
+        def contents = zipTree(tasks.named('remapJar').get().archiveFile.get().asFile)
+        ['fabric.mod.json', 'emi_recipeforest.mixins.json',
+         'io/github/mango_clark/emirecipeforest/Constants.class'].each { required ->
+            if (contents.matching { include required }.isEmpty()) {
+                throw new GradleException("Fabric remapped JAR is missing $required")
+            }
+        }
+    }
+}
+tasks.named('check') { dependsOn tasks.named('verifyRemappedJar') }
