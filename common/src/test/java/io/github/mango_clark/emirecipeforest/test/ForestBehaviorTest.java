@@ -339,21 +339,24 @@ class ForestBehaviorTest {
         Object left = runtime.stack("left", 1);
         Object right = runtime.stack("right", 1);
         Object extra = runtime.stack("extra", 1);
+        Object expanded = runtime.stack("expanded", 1);
         Object tree = call(manager, "add", types("dev.emi.emi.api.recipe.EmiRecipe"),
-                runtime.recipe("test:fold-root", runtime.stack("result", 1), List.of(left, right, extra)));
+                runtime.recipe("test:fold-root", runtime.stack("result", 1), List.of(left, right, extra, expanded)));
         Class<?> node = runtime.type("dev.emi.emi.bom.MaterialNode");
         Class<?> fold = runtime.type("dev.emi.emi.bom.FoldState");
         Object goal = field(tree, "goal");
         List<?> children = (List<?>) field(goal, "children");
         node.getField("state").set(children.get(0), enumConstant(fold, "COLLAPSED"));
-        node.getField("state").set(children.get(2), enumConstant(fold, "EXPANDED"));
+        node.getField("state").set(children.get(2), enumConstant(fold, "COLLAPSED"));
+        node.getField("state").set(children.get(3), enumConstant(fold, "EXPANDED"));
         Class<?> scope = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks$ResolutionScope");
         call(manager, "addResolution", types("dev.emi.emi.api.stack.EmiIngredient", "dev.emi.emi.api.recipe.EmiRecipe", scope),
                 right, runtime.recipe("test:fold-right", right, List.of()), enumConstant(scope, "ALL_ROOTS"));
         Object rebuilt = field(tree, "goal");
         List<?> rebuiltChildren = (List<?>) field(rebuilt, "children");
         assertEquals(enumConstant(fold, "COLLAPSED"), field(rebuiltChildren.get(0), "state"));
-        assertEquals(enumConstant(fold, "EXPANDED"), field(rebuiltChildren.get(2), "state"));
+        assertEquals(enumConstant(fold, "COLLAPSED"), field(rebuiltChildren.get(2), "state"));
+        assertEquals(enumConstant(fold, "EXPANDED"), field(rebuiltChildren.get(3), "state"));
     }
 
     @Test
