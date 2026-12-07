@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -29,15 +30,17 @@ public final class RootSnapshot {
     private final JsonElement goal;
     private final List<ResolutionSnapshot> resolutions;
     private final Map<String, FoldState> folds;
+    private final Map<String, FoldKey> foldKeys;
 
     private RootSnapshot(String recipeId, long batches, JsonElement goal, List<ResolutionSnapshot> resolutions,
-            Map<String, FoldState> folds) {
+            Map<String, FoldState> folds, Map<String, FoldKey> foldKeys) {
         this.recipeId = recipeId;
         this.batches = batches;
         this.goal = goal == null ? null : goal.deepCopy();
         this.resolutions = List.copyOf(resolutions);
         // Preserve the saved field order so legacy bookmark migration IDs survive a restart.
         this.folds = Collections.unmodifiableMap(new LinkedHashMap<>(folds));
+        this.foldKeys = foldKeys == null ? null : Collections.unmodifiableMap(new LinkedHashMap<>(foldKeys));
     }
 
     /** Captures a live root, or returns null when the root has no recipe ID. */
@@ -53,11 +56,12 @@ public final class RootSnapshot {
             }
         }
         Map<String, FoldState> folds = new LinkedHashMap<>();
-        captureFolds(tree.goal, "", folds);
+        Map<String, FoldKey> foldKeys = new LinkedHashMap<>();
+        captureFolds(tree.goal, "", folds, foldKeys);
         List<EmiStack> outputs = tree.goal.recipe.getOutputs();
         JsonElement goal = !outputs.isEmpty() && outputs.getFirst().equals(tree.goal.ingredient)
                 ? null : EmiIngredientSerializer.getSerialized(tree.goal.ingredient);
-        return new RootSnapshot(tree.goal.recipe.getId().toString(), tree.batches, goal, resolutions, folds);
+        return new RootSnapshot(tree.goal.recipe.getId().toString(), tree.batches, goal, resolutions, folds, foldKeys);
     }
 
     /** Reads the root format used in saved bookmark files. */
@@ -86,8 +90,17 @@ public final class RootSnapshot {
                 // Unknown future fold state: retain the default.
             }
         }
+        Map<String, FoldKey> foldKeys = null;
+        if (object.has("foldKeys")) {
+            foldKeys = new LinkedHashMap<>();
+            JsonObject keys = object.getAsJsonObject("foldKeys");
+            for (String path : keys.keySet()) {
+                JsonObject key = keys.getAsJsonObject(path);
+                foldKeys.put(path, new FoldKey(key.get("ingredient"), key.get("occurrence").getAsInt()));
+            }
+        }
         return new RootSnapshot(object.get("recipe").getAsString(),
-                readBatches(object), object.get("goal"), resolutions, folds);
+                readBatches(object), object.get("goal"), resolutions, folds, foldKeys);
     }
 
     private static long readBatches(JsonObject object) {
@@ -114,6 +127,16 @@ public final class RootSnapshot {
         JsonObject foldJson = new JsonObject();
         folds.forEach((path, state) -> foldJson.addProperty(path, state.name()));
         object.add("folds", foldJson);
+        if (foldKeys != null) {
+            JsonObject keys = new JsonObject();
+            foldKeys.forEach((path, key) -> {
+                JsonObject value = new JsonObject();
+                value.add("ingredient", key.ingredient.deepCopy());
+                value.addProperty("occurrence", key.occurrence);
+                keys.add(path, value);
+            });
+            object.add("foldKeys", keys);
+        }
         return object;
     }
 
@@ -170,19 +193,59 @@ public final class RootSnapshot {
 
     private void restoreFolds(MaterialNode root) {
         folds.forEach((path, state) -> {
-            MaterialNode node = findNode(root, path);
+            MaterialNode node = foldKeys == null ? findNode(root, path) : findNodeByIngredient(root, path);
             if (node != null) {
                 node.state = state;
             }
         });
     }
 
-    private static void captureFolds(MaterialNode node, String path, Map<String, FoldState> folds) {
+    private static void captureFolds(MaterialNode node, String path, Map<String, FoldState> folds,
+            Map<String, FoldKey> foldKeys) {
         folds.put(path, node.state);
         if (node.children != null) {
             for (int i = 0; i < node.children.size(); i++) {
-                captureFolds(node.children.get(i), path.isEmpty() ? Integer.toString(i) : path + '/' + i, folds);
+                MaterialNode child = node.children.get(i);
+                String childPath = path.isEmpty() ? Integer.toString(i) : path + '/' + i;
+                JsonElement ingredient = EmiIngredientSerializer.getSerialized(child.ingredient);
+                if (ingredient != null) {
+                    int occurrence = 0;
+                    for (int j = 0; j < i; j++) {
+                        if (Objects.equals(node.children.get(j).ingredient, child.ingredient)) occurrence++;
+                    }
+                    foldKeys.put(childPath, new FoldKey(ingredient, occurrence));
+                }
+                captureFolds(child, childPath, folds, foldKeys);
             }
+        }
+    }
+
+    private MaterialNode findNodeByIngredient(MaterialNode node, String path) {
+        if (path.isEmpty()) return node;
+        String prefix = "";
+        for (String part : path.split("/")) {
+            prefix = prefix.isEmpty() ? part : prefix + '/' + part;
+            FoldKey key = foldKeys.get(prefix);
+            if (key == null || node.children == null) return null;
+            EmiIngredient ingredient = EmiIngredientSerializer.getDeserialized(key.ingredient.deepCopy());
+            int occurrence = key.occurrence;
+            MaterialNode match = null;
+            for (MaterialNode child : node.children) {
+                if (Objects.equals(child.ingredient, ingredient) && occurrence-- == 0) {
+                    match = child;
+                    break;
+                }
+            }
+            if (match == null) return null;
+            node = match;
+        }
+        return node;
+    }
+
+    private record FoldKey(JsonElement ingredient, int occurrence) {
+        private FoldKey {
+            ingredient = Objects.requireNonNull(ingredient).deepCopy();
+            if (occurrence < 0) throw new IllegalArgumentException("Negative fold key occurrence");
         }
     }
 

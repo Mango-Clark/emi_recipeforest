@@ -867,6 +867,15 @@ public final class ForestBookmarks {
                 JsonObject folds = root.getAsJsonObject("folds");
                 for (String path : folds.keySet()) FoldState.valueOf(folds.get(path).getAsString());
             }
+            if (root.has("foldKeys")) {
+                JsonObject keys = root.getAsJsonObject("foldKeys");
+                for (String path : keys.keySet()) {
+                    JsonObject key = keys.getAsJsonObject(path);
+                    JsonElement ingredient = key.get("ingredient");
+                    if (ingredient == null || !(ingredient.isJsonObject() || ingredient.isJsonArray()
+                            || ingredient.isJsonPrimitive()) || key.get("occurrence").getAsInt() < 0) return true;
+                }
+            }
             if (root.has("resolutions")) {
                 for (JsonElement resolution : root.getAsJsonArray("resolutions")) {
                     JsonObject object = resolution.getAsJsonObject();

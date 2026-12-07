@@ -653,6 +653,29 @@ class ForestBehaviorTest {
     }
 
     @Test
+    void snapshotRestoresFoldStateByIngredientAfterInputsReorder() throws Exception {
+        Object left = runtime.stack("fold-left", 1);
+        Object right = runtime.stack("fold-right", 1);
+        Object output = runtime.stack("fold-output", 1);
+        Object original = runtime.recipe("test:fold-path", output, List.of(left, right));
+        Object tree = call(manager, "add", types("dev.emi.emi.api.recipe.EmiRecipe"), original);
+        List<?> children = (List<?>) field(field(tree, "goal"), "children");
+        Class<?> fold = runtime.type("dev.emi.emi.bom.FoldState");
+        field(children.get(0), "state", enumConstant(fold, "COLLAPSED"));
+        field(children.get(1), "state", enumConstant(fold, "EXPANDED"));
+        Class<?> snapshotType = runtime.type("io.github.mango_clark.emirecipeforest.forest.RootSnapshot");
+        Object snapshot = call(snapshotType, "capture", types("dev.emi.emi.bom.MaterialTree"), tree);
+        Object json = invoke(snapshot, "toJson", types());
+        snapshot = call(snapshotType, "fromJson", types("com.google.gson.JsonObject"), json);
+        registerRecipe(runtime.recipe("test:fold-path", output, List.of(right, left)));
+
+        Object restored = invoke(snapshot, "restore", types());
+        List<?> restoredChildren = (List<?>) field(field(restored, "goal"), "children");
+        assertEquals("EXPANDED", field(restoredChildren.get(0), "state").toString());
+        assertEquals("COLLAPSED", field(restoredChildren.get(1), "state").toString());
+    }
+
+    @Test
     void rootsSidebarRefreshesRecipeAndPreservesCardsAcrossReorder() throws Exception {
         Object target = runtime.stack("card-target", 1);
         Object original = runtime.recipe("sidebar:original", target, List.of());
@@ -908,6 +931,31 @@ class ForestBehaviorTest {
         call(bookmarks, "load", types());
         call(bookmarks, "setRootGridSize", types(int.class, int.class), 6, 4);
 
+        assertEquals(original, Files.readString(config));
+    }
+
+    @Test
+    void malformedFoldKeysArePreservedWhenSettingsChange() throws Exception {
+        Class<?> bookmarks = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks");
+        Object root = jsonObject();
+        addProperty(root, "schema", 3);
+        Object cards = jsonArray();
+        Object card = jsonObject();
+        addProperty(card, "type", "tree");
+        Object roots = jsonArray();
+        Object savedRoot = jsonObject();
+        addProperty(savedRoot, "recipe", "test:recipe");
+        addProperty(savedRoot, "foldKeys", "broken");
+        jsonArrayAdd(roots, savedRoot);
+        jsonAdd(card, "roots", roots);
+        jsonArrayAdd(cards, card);
+        jsonAdd(root, "bookmarks", cards);
+        Path config = gameDirectory.resolve("config/emi_recipeforest.json");
+        Files.createDirectories(config.getParent());
+        String original = gsonString(root);
+        Files.writeString(config, original);
+        call(bookmarks, "load", types());
+        call(bookmarks, "setRootGridSize", types(int.class, int.class), 6, 4);
         assertEquals(original, Files.readString(config));
     }
 
