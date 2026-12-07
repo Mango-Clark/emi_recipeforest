@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Forest nodes and material amounts outside the screen are skipped while their connections remain visible.
+
 - Configuration files containing malformed saved bookmarks are preserved when settings change.
 
 - Configuration files with malformed settings are preserved when settings change.

@@ -9,6 +9,16 @@ public final class ForestViewport {
     public ForestViewport() {
     }
 
+    /** Returns whether transformed forest bounds intersect the screen, including its edges. */
+    public static boolean visible(double left, double top, double right, double bottom,
+            double centerX, double centerY, double offsetX, double offsetY, double scale,
+            double screenWidth, double screenHeight) {
+        return centerX + (right + offsetX) * scale >= 0
+                && centerX + (left + offsetX) * scale <= screenWidth
+                && centerY + (bottom + offsetY) * scale >= 0
+                && centerY + (top + offsetY) * scale <= screenHeight;
+    }
+
     /**
      * Includes an element's actual render range, after layout offsets.
      * @param elementLeft left edge in forest coordinates

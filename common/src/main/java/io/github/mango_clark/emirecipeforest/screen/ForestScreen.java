@@ -424,7 +424,7 @@ public class ForestScreen extends BoMScreen {
 				context.drawCenteredText(EmiPort.translatable("emi.leftovers"), 0, cy - 16 + 40);
 			}
 			for (Cost cost : costs) {
-				cost.renderIcon(context);
+				if (cost.isVisible()) cost.renderIcon(context);
 			}
 			for (Node node : nodes) {
 				node.render(context, mx, my, delta);
@@ -445,10 +445,10 @@ public class ForestScreen extends BoMScreen {
 			batcher.draw();
 			// Amounts deliberately render after the icon batch so they can never be obscured.
 			for (Cost cost : costs) {
-				cost.renderAmount(context);
+				if (cost.isVisible()) cost.renderAmount(context);
 			}
 			for (Node node : nodes) {
-				node.renderAmount(context);
+				if (node.isVisible()) node.renderAmount(context);
 			}
 		} else {
 			context.drawCenteredText(EmiPort.translatable("emi.tree_welcome", EmiRenderHelper.getEmiText()), 0, -72);
@@ -1318,6 +1318,11 @@ public class ForestScreen extends BoMScreen {
 		Minecraft.getInstance().setScreen(old);
 	}
 
+	private boolean visibleInForest(double left, double top, double right, double bottom) {
+		return ForestViewport.visible(left, top, right, bottom, contentCenterX(), contentCenterY(),
+			offX, offY, getScale(), width, height);
+	}
+
 	private class Cost {
 		public FlatMaterialCost cost;
 		public int x, y;
@@ -1329,6 +1334,10 @@ public class ForestScreen extends BoMScreen {
 			this.x = x;
 			this.y = y;
 			this.remainder = remainder;
+		}
+
+		private boolean isVisible() {
+			return visibleInForest(x - 2, y - 2, x + 20 + getReservedAmountOverflow(), y + 20);
 		}
 
 		public void renderIcon(EmiDrawContext context) {
@@ -1614,6 +1623,11 @@ public class ForestScreen extends BoMScreen {
 			midOffset = tw / -2;
 		}
 
+		private boolean isVisible() {
+			return visibleInForest(x - width / 2 - 4, y - 12,
+				x + width - width / 2 + 4, y + 20);
+		}
+
 		public void render(EmiDrawContext context, int mouseX, int mouseY, float delta) {
 			if (parent != null) {
 				context.push();
@@ -1636,6 +1650,7 @@ public class ForestScreen extends BoMScreen {
 				drawLine(context, px, py + off, nx, py + off);
 				context.pop();
 			}
+			if (!isVisible()) return;
 			int xo = 0;
 			if (node.recipe != null) {
 				int lx = x - width / 2;
