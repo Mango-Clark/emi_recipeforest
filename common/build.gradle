@@ -214,6 +214,7 @@ def emiCompatibilityContracts = [
                 [token: ' panels;', descriptor: 'Ljava/util/List;', access: 'private static'],
                 [token: ' lastExclusion;', descriptor: 'Ljava/util/List;', access: 'private static'],
                 [token: ' recalculate(', descriptor: '()V', access: 'public static'],
+                [token: ' render(', descriptor: '(Ldev/emi/emi/runtime/EmiDrawContext;IIF)V', access: 'public static'],
                 [token: ' forceRecalculate(', descriptor: '()V', access: 'public static'],
                 [token: ' updateSidebarButtons(', descriptor: '()V', access: 'private static'],
                 [token: ' renderDraggedStack(', descriptor: '(Ldev/emi/emi/runtime/EmiDrawContext;IIFLdev/emi/emi/screen/EmiScreenBase;)V', access: 'private static'],

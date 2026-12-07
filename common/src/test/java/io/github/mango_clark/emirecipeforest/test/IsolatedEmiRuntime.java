@@ -483,14 +483,15 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                     public static java.util.concurrent.CountDownLatch entered, proceed;
                     public static final java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
                     public static boolean matches = true;
+                    public static int matchAfter = 0;
                     public static class CompiledQuery {
                         public CompiledQuery(String query) {}
                         public boolean isEmpty(){return false;}
                         public boolean test(dev.emi.emi.api.stack.EmiStack stack){
-                            calls.incrementAndGet();
+                            int count = calls.incrementAndGet();
                             if(entered!=null) entered.countDown();
                             try { if(proceed!=null) proceed.await(); } catch(InterruptedException e){Thread.currentThread().interrupt();}
-                            return matches;
+                            return matches && count > matchAfter;
                         }
                     }
                 }
