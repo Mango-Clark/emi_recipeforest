@@ -3,15 +3,6 @@ name: Snapshot
 on:
   workflow_dispatch:
     inputs:
-      minecraft:
-        description: Minecraft version to build
-        type: choice
-        required: true
-        default: "1.21.1"
-        options:
-          - "1.21.1"
-          - "1.20.1"
-          - both
       version:
         description: Next release version without the v prefix (for example, 0.1.1)
         type: string
@@ -38,14 +29,14 @@ jobs:
         id: targets
         shell: bash
         env:
-          MINECRAFT: ${{ inputs.minecraft }}
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF" != refs/heads/1.21 ]]; then
-            echo "Run Snapshot from the 1.21 branch." >&2
-            exit 1
-          fi
+          case "$GITHUB_REF" in
+            refs/heads/1.21) minecraft=1.21.1; java=21; loaders="fabric neoforge" ;;
+            refs/heads/1.20) minecraft=1.20.1; java=17; loaders="fabric forge" ;;
+            *) echo "Unsupported Snapshot branch: $GITHUB_REF (expected 1.21 or 1.20)." >&2; exit 1 ;;
+          esac
           if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "Enter the next version as X.Y.Z without a v prefix." >&2
             exit 1
@@ -56,26 +47,10 @@ jobs:
             exit 1
           fi
 
-          targets=()
-          case "$MINECRAFT" in
-            1.21.1|1.20.1|both) ;;
-            *) echo "Unsupported Minecraft selection: $MINECRAFT" >&2; exit 1 ;;
-          esac
-          if [[ "$MINECRAFT" != "1.20.1" ]]; then
-            targets+=("$(jq -cn --arg sha "$GITHUB_SHA" \
-              '{minecraft:"1.21.1", java:"21", loaders:"fabric neoforge", sha:$sha}')")
-          fi
-          if [[ "$MINECRAFT" != "1.21.1" ]]; then
-            legacy_ref="$(git ls-remote --refs origin refs/heads/1.20)"
-            legacy_sha="${legacy_ref%%$'\t'*}"
-            if [[ ! "$legacy_sha" =~ ^[a-f0-9]{40}$ ]]; then
-              echo "Could not resolve the 1.20 branch." >&2
-              exit 1
-            fi
-            targets+=("$(jq -cn --arg sha "$legacy_sha" \
-              '{minecraft:"1.20.1", java:"17", loaders:"fabric forge", sha:$sha}')")
-          fi
-          echo "matrix=$(printf '%s\n' "${targets[@]}" | jq -cs '{include:.}')" >> "$GITHUB_OUTPUT"
+          matrix="$(jq -cn --arg minecraft "$minecraft" --arg java "$java" \
+            --arg loaders "$loaders" --arg sha "$GITHUB_SHA" \
+            '{include:[{minecraft:$minecraft, java:$java, loaders:$loaders, sha:$sha}]}')"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build Minecraft ${{ matrix.minecraft }}
