@@ -103,6 +103,27 @@ class ForestFavoritesOverflowTest {
     }
 
     @Test
+    void sharedInputsKeepOriginalAndRemainingTotalsAcrossRoots() throws Exception {
+        Object material = runtime.stack("shared-material", 2);
+        Object recipe = runtime.recipe("test:shared-material", runtime.stack("product", 1), List.of(material));
+        Object first = tree(recipe);
+        Object second = tree(recipe);
+        set(first, "batches", 2L);
+        useForest(List.of(first, second));
+
+        update(inventory(runtime.stack("shared-material", 1)));
+
+        assertEquals(2, favorites().size());
+        Object recipeFavorite = favorites().get(0);
+        Object materialFavorite = favorites().get(1);
+        assertSame(recipe, get(recipeFavorite, "recipe"));
+        assertEquals(3L, get(recipeFavorite, "amount"));
+        assertEquals(3L, get(recipeFavorite, "total"));
+        assertEquals(5L, get(materialFavorite, "amount"));
+        assertEquals(6L, get(materialFavorite, "total"));
+    }
+
+    @Test
     void representableBulkAndSingleCraftStatesStillUseNativeInventoryChecks() throws Exception {
         Object recipe = runtime.recipe("test:normal", runtime.stack("product", 1),
                 List.of(runtime.stack("material", 2)));
