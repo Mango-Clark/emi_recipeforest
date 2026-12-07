@@ -1110,7 +1110,7 @@ public final class ForestBookmarks {
             List<ClientTooltipComponent> tooltip = new ArrayList<>(
                     EmiTooltip.splitTranslate("tooltip.emi_recipeforest.bookmark.search", query));
             tooltip.addAll(EmiTooltip.splitTranslate("tooltip.emi_recipeforest.bookmark.search.description"));
-            List<EmiStack> preview = BookmarkPreview.search(query);
+            List<EmiStack> preview = BookmarkPreview.searchTooltip(query);
             if (!preview.isEmpty()) {
                 tooltip.add(new TagTooltipComponent(preview));
             }

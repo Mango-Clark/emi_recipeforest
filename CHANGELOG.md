@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Deleted bookmarks remain deleted when EMI stores migration data using a non-UTF-8 default character set.
+- Saved search cards compute only their first result; tooltips show up to 63 results.
+
 - Saved fold states follow their ingredients when recipe inputs change order.
 
 - Forest nodes and material amounts outside the screen are skipped while their connections remain visible.

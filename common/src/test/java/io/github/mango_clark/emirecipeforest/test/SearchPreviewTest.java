@@ -86,7 +86,17 @@ class SearchPreviewTest {
                     result = (List<?>) preview.invoke(null, "query");
                     if (result.isEmpty()) Thread.sleep(10);
                 }
-                assertEquals(16, result.size());
+                assertEquals(1, result.size());
+                var tooltip = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.BookmarkPreview")
+                        .getMethod("searchTooltip", String.class);
+                List<?> tooltipResult = List.of();
+                deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+                while (tooltipResult.isEmpty() && System.nanoTime() < deadline) {
+                    tooltipResult = (List<?>) tooltip.invoke(null, "query");
+                    if (tooltipResult.isEmpty()) Thread.sleep(10);
+                }
+                assertEquals(63, tooltipResult.size());
+                assertEquals(result.get(0), tooltipResult.get(0));
             } finally {
                 proceed.countDown();
                 executor.shutdownNow();
