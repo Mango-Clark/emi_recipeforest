@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Reusing a catalyst across forest roots no longer duplicates its returned quantity.
+
 - Batch tooltips explain scroll direction, rounding, and modifier combinations.
 
 - A reload finishing during a pending refresh remains queued for the next client tick.

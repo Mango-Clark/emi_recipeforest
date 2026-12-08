@@ -84,6 +84,8 @@ class ForestFavoritesOverflowTest {
             set(tree, "batches", Long.MAX_VALUE / 2);
             Object child = ((List<?>) get(get(tree, "goal"), "children")).get(0);
             set(child, "catalyst", true);
+            set(child, "remainder", runtime.stack("catalyst", 1));
+            set(child, "remainderAmount", 2L);
         }
         useForest(List.of(first, second));
         Object inventory = inventory(runtime.stack("catalyst", 2));
