@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Reusing a catalyst across forest roots no longer duplicates its returned quantity.
+
 - Recognize Forge EMI method names during early compatibility checks.
 
 - Deleted bookmarks remain deleted when EMI stores migration data using a non-UTF-8 default character set.

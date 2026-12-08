@@ -114,6 +114,60 @@ class ForestCostsOverflowTest {
     }
 
     @Test
+    void chanceOutputExpandsExpectedInputCost() throws Exception {
+        Object tree = treeWithOutput("chance-output", chanceStack("chance-output", 1, 0.5F),
+                runtime.stack("chance-input", 1));
+        set(tree, "batches", 4L);
+        Object total = result(calculate(List.of(tree), null), "getTotal");
+        assertEquals(8L, effective(first(total, "chanceCosts")));
+    }
+
+    @Test
+    void catalystsAreReusedAcrossBatchesAndRoots() throws Exception {
+        Object first = tree("catalyst-first", 1, runtime.stack("tool", 1));
+        Object second = tree("catalyst-second", 1, runtime.stack("tool", 1));
+        for (Object tree : List.of(first, second)) {
+            set(children(tree).get(0), "catalyst", true);
+            remainder(tree, "tool", 1);
+        }
+        set(first, "batches", 8L);
+        set(second, "batches", 3L);
+        Object total = result(calculate(List.of(first, second), null), "getTotal");
+        assertEquals(1L, amount(first(total, "costs")));
+        assertEquals(1L, amount(first(total, "remainders")));
+    }
+
+    @Test
+    void chancedCatalystRemaindersAreNotDuplicatedAcrossRoots() throws Exception {
+        Object first = treeWithOutput("chance-catalyst-a", chanceStack("chance-catalyst-a", 1, 0.5F),
+                runtime.stack("chance-tool", 1));
+        Object second = treeWithOutput("chance-catalyst-b", chanceStack("chance-catalyst-b", 1, 0.5F),
+                runtime.stack("chance-tool", 1));
+        for (Object tree : List.of(first, second)) {
+            set(children(tree).get(0), "catalyst", true);
+            remainder(tree, "chance-tool", 1);
+        }
+        Object total = result(calculate(List.of(first, second), null), "getTotal");
+        assertEquals(2L, effective(first(total, "chanceCosts")));
+        assertEquals(2L, effective(first(total, "chanceRemainders")));
+    }
+
+    @Test
+    void secondaryOutputSuppliesLaterRootsAndLeavesSurplus() throws Exception {
+        Object producer = newTree(runtime.recipe("test:producer",
+                List.of(runtime.stack("primary", 1), runtime.stack("secondary", 2)),
+                List.of(runtime.stack("raw", 1))));
+        Object consumer = tree("consumer", 1, runtime.stack("secondary", 3));
+        set(producer, "batches", 2L);
+        Object total = result(calculate(List.of(producer, consumer), null), "getTotal");
+        Map<?, ?> costs = (Map<?, ?>) get(total, "costs");
+        Map<?, ?> remainders = (Map<?, ?>) get(total, "remainders");
+        assertEquals(2L, amount(costs.get(runtime.stack("raw", 1))));
+        assertTrue(!costs.containsKey(runtime.stack("secondary", 1)));
+        assertEquals(1L, amount(remainders.get(runtime.stack("secondary", 1))));
+    }
+
+    @Test
     void chanceCostMergeAndExpectedExpansionRejectOverflow() throws Exception {
         Object first = tree("chance-a", 1, chanceStack("common", 1, 0.5F));
         Object second = tree("chance-b", 1, chanceStack("common", 1, 0.5F));

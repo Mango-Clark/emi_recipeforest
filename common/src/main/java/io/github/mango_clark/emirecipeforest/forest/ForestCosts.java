@@ -283,20 +283,18 @@ public final class ForestCosts {
             }
         }
 
-        private Fraction takeChancedRemainder(EmiStack stack, Fraction desired, boolean catalyst) {
+        private Fraction takeChancedRemainder(EmiStack stack, Fraction desired) {
             Fraction given = Fraction.ZERO;
             ExactChanceMaterialCost chanced = (ExactChanceMaterialCost) result.chanceRemainders.get(stack);
             if (chanced != null) {
                 Fraction effective = chanced.expected;
                 given = effective.min(desired);
-                if (!catalyst) {
-                    // Both quantities are expectations; EMI applies the chance twice here.
-                    Fraction leftover = effective.subtract(given);
-                    if (leftover.signum() <= 0) {
-                        result.chanceRemainders.remove(stack);
-                    } else {
-                        chanced.setExpected(leftover);
-                    }
+                // The parent adds returned catalysts after all inputs have been processed.
+                Fraction leftover = effective.subtract(given);
+                if (leftover.signum() <= 0) {
+                    result.chanceRemainders.remove(stack);
+                } else {
+                    chanced.setExpected(leftover);
                 }
                 desired = desired.subtract(given);
                 if (desired.signum() == 0) return given;
@@ -305,39 +303,33 @@ public final class ForestCosts {
             if (flat != null) {
                 Fraction effective = Fraction.of(flat.amount);
                 Fraction fromFlat = effective.min(desired);
-                if (!catalyst) {
-                    if (effective.compareTo(desired) >= 0) {
-                        // Match EMI's integer inventory remainder conversion, without double rounding.
-                        flat.amount = effective.subtract(desired).roundLong(RoundingMode.DOWN);
-                        if (flat.amount == 0) {
-                            result.remainders.remove(stack);
-                        }
-                    } else {
+                if (effective.compareTo(desired) >= 0) {
+                    // Match EMI's integer inventory remainder conversion, without double rounding.
+                    flat.amount = effective.subtract(desired).roundLong(RoundingMode.DOWN);
+                    if (flat.amount == 0) {
                         result.remainders.remove(stack);
                     }
+                } else {
+                    result.remainders.remove(stack);
                 }
                 return given.add(fromFlat);
             }
             return given;
         }
 
-        private long takeRemainder(EmiStack stack, long desired, boolean catalyst) {
+        private long takeRemainder(EmiStack stack, long desired) {
             FlatMaterialCost remainder = result.remainders.get(stack);
             if (remainder == null) {
                 return 0;
             }
             if (remainder.amount >= desired) {
-                if (!catalyst) {
-                    remainder.amount -= desired;
-                    if (remainder.amount == 0) {
-                        result.remainders.remove(stack);
-                    }
+                remainder.amount -= desired;
+                if (remainder.amount == 0) {
+                    result.remainders.remove(stack);
                 }
                 return desired;
             }
-            if (!catalyst) {
-                result.remainders.remove(stack);
-            }
+            result.remainders.remove(stack);
             return remainder.amount;
         }
 
@@ -374,7 +366,7 @@ public final class ForestCosts {
             for (EmiStack stack : ingredientStacks) {
                 if (chance.chanced) {
                     Fraction desired = ForestAmounts.checkExpected(Fraction.of(amount).multiply(chance.value));
-                    Fraction given = takeChancedRemainder(stack, desired, catalyst);
+                    Fraction given = takeChancedRemainder(stack, desired);
                     if (given.signum() > 0) {
                         if (given.compareTo(desired) == 0) {
                             amount = 0;
@@ -388,7 +380,7 @@ public final class ForestCosts {
                         }
                     }
                 } else {
-                    amount -= takeRemainder(stack, amount, catalyst);
+                    amount -= takeRemainder(stack, amount);
                 }
             }
             if (amount == 0) {
