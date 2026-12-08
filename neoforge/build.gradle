@@ -42,3 +42,23 @@ neoForge {
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+// NeoForge 1.21 uses named Minecraft members at runtime; Fabric still needs its generated refmap.
+tasks.named('processResources', ProcessResources) {
+    inputs.property('neoForgeNamedMixinRefmap', true)
+    filesMatching('emi_recipeforest.mixins.json') {
+        filter { line -> line.trim().startsWith('"refmap":') ? null : line }
+    }
+}
+
+tasks.register('verifyMixinConfig') {
+    dependsOn tasks.named('jar')
+    doLast {
+        def contents = zipTree(tasks.named('jar').get().archiveFile.get().asFile)
+        def config = new groovy.json.JsonSlurper().parse(contents.matching { include 'emi_recipeforest.mixins.json' }.singleFile)
+        if (config.containsKey('refmap') || !config.client.contains('MinecraftReloadMixin')) {
+            throw new GradleException('NeoForge Mixin config must retain the client mixin without a refmap')
+        }
+    }
+}
+tasks.named('check') { dependsOn tasks.named('verifyMixinConfig') }

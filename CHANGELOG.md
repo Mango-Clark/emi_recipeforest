@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- NeoForge 1.21 no longer logs a missing Mixin refmap warning on startup.
+
 - Reusing a catalyst across forest roots no longer duplicates its returned quantity.
 
 - Batch tooltips explain scroll direction, rounding, and modifier combinations.
