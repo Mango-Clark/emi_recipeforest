@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Normalize archive entry order and timestamps for repeatable builds.
+
 - Require EMI 1.1.24 for Minecraft 1.20.1.
 
 ### Security
