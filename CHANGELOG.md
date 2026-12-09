@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Opening the forest screen works with EMI 1.1.13 on Minecraft 1.20.1.
+
 - Reusing a catalyst across forest roots no longer duplicates its returned quantity.
 
 - Recognize Forge EMI method names during early compatibility checks.

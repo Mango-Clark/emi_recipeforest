@@ -413,7 +413,7 @@ public class ForestScreen extends BoMScreen {
 		view.translate(contentCenterX(), contentCenterY(), 0);
 		view.scale(scale, scale, 1);
 		view.translate(offX, offY, 0);
-		EmiPort.applyModelViewMatrix();
+		RenderSystem.applyModelViewMatrix();
 		if (selectedTree != null) {
 			batcher.begin(0, 0, 0);
 			int cy = nodeHeight * NODE_VERTICAL_SPACING * 2;
@@ -456,7 +456,7 @@ public class ForestScreen extends BoMScreen {
 		}
 
 		view.popPose();
-		EmiPort.applyModelViewMatrix();
+		RenderSystem.applyModelViewMatrix();
 		context.push();
 		context.matrices().translate(0, 0, 500);
 		renderRootPanel(context, mouseX, mouseY, delta);
