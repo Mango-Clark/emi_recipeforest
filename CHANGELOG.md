@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Update release artifact actions' bundled HTTP and XML dependencies.
 
+- Update the release Java setup action's XML parser dependency.
+
 - Update build-time Guava to address an unsafe deserialization advisory.
 
 - Update the Java setup action to pick up security fixes in its dependencies.
