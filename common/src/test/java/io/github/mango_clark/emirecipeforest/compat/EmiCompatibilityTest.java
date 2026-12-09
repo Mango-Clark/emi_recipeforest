@@ -60,9 +60,9 @@ class EmiCompatibilityTest {
 
     @Test
     void acceptsSupportedBounds() {
-        assertTrue(EmiCompatibility.isSupportedVersion("1.1.13+1.21.1"));
+        assertFalse(EmiCompatibility.isSupportedVersion("1.1.23+1.21.1"));
         assertTrue(EmiCompatibility.isSupportedVersion("1.1.24+1.21.1"));
-        assertTrue(EmiCompatibility.isSupportedVersion("1.1.13+1.21.1+fabric"));
+        assertFalse(EmiCompatibility.isSupportedVersion("1.1.23+1.21.1+fabric"));
         assertTrue(EmiCompatibility.isSupportedVersion("1.1.24+1.21.1+neoforge"));
         assertTrue(EmiCompatibility.isSupportedVersion("1.1.24+1.21.1+fabric+build.1"));
     }

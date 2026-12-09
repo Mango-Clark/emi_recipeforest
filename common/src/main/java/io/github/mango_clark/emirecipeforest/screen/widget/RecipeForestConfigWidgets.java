@@ -60,7 +60,7 @@ public final class RecipeForestConfigWidgets {
             }
         }
         if (devIndex < 0) {
-            throw new IllegalStateException("Incompatible EMI config layout. RecipeForest supports EMI 1.1.13-1.1.24; "
+            throw new IllegalStateException("Incompatible EMI config layout. RecipeForest supports EMI 1.1.24; "
                     + "expected top-level ConfigScreen group id 'dev'.");
         }
 
@@ -196,7 +196,7 @@ public final class RecipeForestConfigWidgets {
                 .map(ConfigJumpButton.class::cast)
                 .toList();
         if (nativeButtons.isEmpty()) {
-            throw new IllegalStateException("Incompatible EMI config index. RecipeForest supports EMI 1.1.13-1.1.24; "
+            throw new IllegalStateException("Incompatible EMI config index. RecipeForest supports EMI 1.1.24; "
                     + "expected ConfigScreen.addJumpButtons() to create a final Dev ConfigJumpButton.");
         }
 

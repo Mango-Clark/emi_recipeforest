@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Require EMI 1.1.24 for Minecraft 1.21.1.
+
 ### Security
 
 - Update the Java setup action to pick up security fixes in its dependencies.

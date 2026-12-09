@@ -294,7 +294,7 @@ def emiCompatibilityContracts = [
 
 tasks.register('verifyEmiCompatibilityMatrix') {
     group = 'verification'
-    description = 'Resolves EMI 1.1.13-1.1.24 and verifies RecipeForest JVM contracts.'
+    description = 'Resolves EMI 1.1.24 and verifies RecipeForest JVM contracts.'
 
     doLast {
         def executableName = System.getProperty('os.name').toLowerCase().contains('windows') ? 'javap.exe' : 'javap'
@@ -302,7 +302,7 @@ tasks.register('verifyEmiCompatibilityMatrix') {
             languageVersion = JavaLanguageVersion.of(java_version)
         }.get().metadata.installationPath.file("bin/${executableName}").asFile
 
-        (13..24).each { patch ->
+        (24..24).each { patch ->
             def version = "1.1.${patch}+1.21.1"
             def artifact = configurations.detachedConfiguration(
                     dependencies.create("dev.emi:emi-xplat-mojmap:${version}"))
