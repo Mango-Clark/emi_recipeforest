@@ -39,11 +39,11 @@ import org.objectweb.asm.tree.VarInsnNode;
 /** Verifies the EMI implementation surface used by RecipeForest mixins. */
 public final class EmiCompatibility {
     /** Human-readable EMI version range accepted by this build. */
-    public static final String SUPPORTED_RANGE = "1.1.13+1.20.1 through 1.1.24+1.20.1";
+    public static final String SUPPORTED_RANGE = "1.1.24+1.20.1";
 
     private static final Pattern SUPPORTED_VERSION = Pattern.compile(
             "^1\\.1\\.(\\d+)\\+1\\.20\\.1(?:\\+[0-9A-Za-z][0-9A-Za-z._-]*)*$");
-    private static final int MIN_PATCH = 13;
+    private static final int MIN_PATCH = 24;
     private static final int MAX_PATCH = 24;
 
     private EmiCompatibility() {

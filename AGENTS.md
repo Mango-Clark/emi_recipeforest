@@ -1,5 +1,6 @@
 # EMI RecipeForest
 
+- Target only the latest EMI release for each supported Minecraft version; do not test older EMI releases. The current target is EMI `1.1.24` for Minecraft 1.21.1 and 1.20.1.
 - Reuse EMI APIs, state, lifecycle, widgets, and extension points. Use Mixins where EMI has no suitable extension point.
 - Put shared code in `common` and loader-specific code in the loader module. Keep loader classes out of `common`.
 - Use the Gradle Wrapper and the branch's JDK. Keep branch-specific dependencies and loaders separate.
