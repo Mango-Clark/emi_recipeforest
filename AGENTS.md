@@ -12,6 +12,8 @@
 
 ## Backporting
 
+Do not backport work to `1.20` unless the user explicitly requests it for that specific task. A backport request authorizes only that one task; it does not carry over to later tasks. Without an explicit request, make and verify changes only in the requested/current worktree.
+
 Implement and verify shared features and fixes on `1.21` first. Target contribution PRs at `1.21`, then backport to `1.20` as a maintainer. Fixes specific to Minecraft 1.20.1 or Forge can start on `1.20`. [EMI contribution guidelines](https://github.com/emilyploszaj/emi/blob/1.21/CONTRIBUTING.md#target-latest) · [EMI backport example](https://github.com/emilyploszaj/emi/commit/7d1665c8c6acd09c6d2069a19d78d1bd0215f2de)
 
 1. Fetch the target branch and use an isolated worktree based on the current `1.20` tip. Compare both histories and review which source commits and dependencies need porting.
