@@ -1,3 +1,8 @@
+buildscript {
+    // Keep Loom's build-time Guava outside the affected deserialization range.
+    configurations.classpath.resolutionStrategy.force 'com.google.guava:guava:33.7.2-jre'
+}
+
 plugins {
     // see https://fabricmc.net/develop/ for new versions
     id 'fabric-loom' version '1.9.2' apply false

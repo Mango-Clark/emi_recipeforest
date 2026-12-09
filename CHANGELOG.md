@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Update build-time Guava to address an unsafe deserialization advisory.
+
 - Update the Java setup action to pick up security fixes in its dependencies.
 
 ### Added
