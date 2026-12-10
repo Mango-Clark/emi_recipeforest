@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep mouse back bindings from activating the central batch and crafting mode controls.
+
 - Match the Mixin compatibility level to Java 21 on Minecraft 1.21.1.
 
 - Save EMI favorites and history on file systems that do not support atomic replacement.

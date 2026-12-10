@@ -1035,11 +1035,12 @@ public class ForestScreen extends BoMScreen {
 					}
 				}
 			}
-		} else if (mode.contains(mx, my)) {
+		} else if (button == 0 && mode.contains(mx, my)) {
 			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
 			ForestManager.toggleCraftingMode();
 			recalculateTree();
-		} else if (batches.contains(mx, my) && ForestManager.getSelectedTree() != null) {
+			return true;
+		} else if (button == 0 && batches.contains(mx, my) && ForestManager.getSelectedTree() != null) {
 			boolean[] changed = {false};
 			if (ForestManager.tryChangeBatches(batchTargets(), tree -> {
 				long ideal = ForestAmounts.idealBatch(tree.goal, tree.cost);
@@ -1049,6 +1050,7 @@ public class ForestScreen extends BoMScreen {
 				Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
 				recalculateTree();
 			}
+			return true;
 		}
 		Function<EmiBind, Boolean> function = bind -> bind.matchesMouse(button);
 		if (function.apply(EmiConfig.back)) {
