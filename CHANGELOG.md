@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Refresh crafting progress and recipe suggestions when the inventory changes with the forest open.
+
 - Keep separate recipe inputs when the same ingredient has different consumption chances.
 
 - Show every material still needed when inventory replaces a recipe that would have supplied byproducts.

@@ -149,15 +149,33 @@ public class ForestScreen extends BoMScreen {
 		recalculateTree();
 	}
 
+	@Override
+	public void tick() {
+		super.tick();
+		if (minecraft.player == null || ForestManager.getSelectedTree() == null) return;
+		EmiPlayerInventory inventory = EmiPlayerInventory.of(minecraft.player);
+		if (!inventory.isEqual(playerInv)) {
+			if (ForestManager.isCraftingMode()) {
+				recalculateTree(inventory);
+			} else {
+				playerInv = inventory;
+			}
+		}
+	}
+
 	public void recalculateTree() {
+		recalculateTree(minecraft.player == null ? null : EmiPlayerInventory.of(minecraft.player));
+	}
+
+	private void recalculateTree(EmiPlayerInventory inventory) {
 		try {
-			recalculateValidTree();
+			recalculateValidTree(inventory);
 		} catch (ArithmeticException exception) {
 			ForestManager.reportAmountLimit();
 		}
 	}
 
-	private void recalculateValidTree() {
+	private void recalculateValidTree(EmiPlayerInventory inventory) {
 		MaterialTree selectedTree = ForestManager.getSelectedTree();
 		boolean forestEmpty = ForestManager.isEmpty();
 		help = new Bounds(Math.max(2, rootPanelLeft() - 18), height - 18, 16, 16);
@@ -178,8 +196,7 @@ public class ForestScreen extends BoMScreen {
 		clampRootListScroll();
 		if (selectedTree != null) {
 			TreeVolume volume = forest$addNewNodes(selectedTree.goal, selectedTree.batches, 1, 0, Chance.DEFAULT);
-			EmiPlayerInventory nextInventory = minecraft.player == null ? null : EmiPlayerInventory.of(minecraft.player);
-			ForestCosts forestCosts = ForestCosts.calculateNew(ForestManager.getTrees(), nextInventory);
+			ForestCosts forestCosts = ForestCosts.calculateNew(ForestManager.getTrees(), inventory);
 			nodes = volume.nodes;
 			int horizontalOffset = (volume.getMaxRight() + volume.getMinLeft()) / 2;
 			for (Node node : volume.nodes) {
@@ -192,7 +209,7 @@ public class ForestScreen extends BoMScreen {
 			}
 
 			nodeHeight = getNodeHeight(selectedTree.goal);
-			playerInv = nextInventory;
+			playerInv = inventory;
 			TreeCost progressTreeCost = forestCosts.getProgress();
 			TreeCost totalTreeCost = forestCosts.getTotal();
 			costs.clear();
@@ -909,8 +926,8 @@ public class ForestScreen extends BoMScreen {
 		return false;
 	}
 
-	private boolean getAutoResolutions(Hover hover, BiConsumer<EmiIngredient, EmiRecipe> consumer) {
-		EmiPlayerInventory inv = playerInv;
+	private boolean getAutoResolutions(Hover hover, EmiPlayerInventory inv,
+			BiConsumer<EmiIngredient, EmiRecipe> consumer) {
 		if (inv != null) {
 			List<EmiStack> stacks = hover.stack.getEmiStacks();
 			if (stacks.size() > 1) {
@@ -947,7 +964,8 @@ public class ForestScreen extends BoMScreen {
 			applyResolution(hover, hover.stack, recipe, forestScope);
 			return true;
 		}
-		return getAutoResolutions(hover,
+		EmiPlayerInventory inventory = minecraft.player == null ? null : EmiPlayerInventory.of(minecraft.player);
+		return getAutoResolutions(hover, inventory,
 			(ingredient, preferred) -> applyResolution(hover, ingredient, preferred, forestScope));
 	}
 
@@ -1566,7 +1584,7 @@ public class ForestScreen extends BoMScreen {
 				List<ClientTooltipComponent> list = Lists.newArrayList();
 				list.addAll(stack.getTooltip());
 				if (EmiInput.isShiftDown()) {
-					getAutoResolutions(this, (stack, recipe) -> {
+					getAutoResolutions(this, playerInv, (stack, recipe) -> {
 						if (node == null || recipe != node.recipe) {
 							list.add(new RecipeTooltipComponent(recipe, 0x4488FFAA));
 						} else {
