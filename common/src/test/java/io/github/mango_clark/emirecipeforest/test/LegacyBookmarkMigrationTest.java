@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -163,8 +164,9 @@ class LegacyBookmarkMigrationTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"0, false", "1, false", "3, false", "1, true"})
-    void retryAfterCompletionWriteFailurePreservesEdits(int removed, boolean preexistingCopy) throws Exception {
+    @CsvSource({"0, false, UTF-8", "1, false, UTF-8", "3, false, UTF-8",
+            "1, true, UTF-8", "1, false, MS949", "3, false, MS949"})
+    void retryAfterCompletionWriteFailurePreservesEdits(int removed, boolean preexistingCopy, String charset) throws Exception {
         try (IsolatedEmiRuntime runtime = new IsolatedEmiRuntime()) {
             Class<?> json = runtime.type("com.google.gson.JsonObject");
             Class<?> element = runtime.type("com.google.gson.JsonElement");
@@ -217,6 +219,7 @@ class LegacyBookmarkMigrationTest {
             }
             List<?> expectedFavorites = new ArrayList<>(favorites.subList(removed, favorites.size()));
             favorites.subList(0, removed).clear();
+            gson.getField("korean").setBoolean(null, true);
             persistentData.getMethod("save").invoke(null);
             Object editedFavorites = diskFavorites.invoke(decode.invoke(codec, Files.readString(emiFile), json), "favorites");
 
@@ -226,10 +229,25 @@ class LegacyBookmarkMigrationTest {
                     diskFavorites.invoke(decode.invoke(codec, Files.readString(emiFile), json), "favorites").toString());
 
             Files.delete(blockedWrite);
-            load.invoke(null);
+            String editedEmi = Files.readString(emiFile);
+            Charset emiCharset = Charset.forName(charset);
+            Files.writeString(emiFile, editedEmi, emiCharset);
+            // Re-enter through the startup path without the same process's pending write.
+            var dirty = load.getDeclaringClass().getDeclaredField("dirty");
+            dirty.setAccessible(true);
+            dirty.setBoolean(null, false);
+            var defaultCharset = Charset.class.getDeclaredField("defaultCharset");
+            defaultCharset.setAccessible(true);
+            Charset originalCharset = Charset.defaultCharset();
+            try {
+                defaultCharset.set(null, emiCharset);
+                load.invoke(null);
+            } finally {
+                defaultCharset.set(null, originalCharset);
+            }
             assertEquals(expectedFavorites, favorites);
             assertEquals(editedFavorites.toString(),
-                    diskFavorites.invoke(decode.invoke(codec, Files.readString(emiFile), json), "favorites").toString());
+                    diskFavorites.invoke(decode.invoke(codec, Files.readString(emiFile, emiCharset), json), "favorites").toString());
             Object saved = gson.getMethod("fromJson", String.class, Class.class)
                     .invoke(codec, Files.readString(config), json);
             Object migrated = json.getMethod("get", String.class).invoke(saved, "favoritesMigrated");

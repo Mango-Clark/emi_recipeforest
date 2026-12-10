@@ -1,6 +1,7 @@
 package io.github.mango_clark.emirecipeforest.bookmark;
 
 import java.io.IOException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -716,7 +717,7 @@ public final class ForestBookmarks {
         Path file = EmiPersistentData.FILE.toPath();
         if (!Files.isRegularFile(file)) return false;
         try {
-            JsonObject root = GSON.fromJson(Files.readString(file), JsonObject.class);
+            JsonObject root = GSON.fromJson(Files.readString(file, Charset.defaultCharset()), JsonObject.class);
             // An older version could have saved the full copy before receipts were added.
             return root != null && (migrationReceipt.equals(stringValue(root, MIGRATION_RECEIPT_KEY, ""))
                     || containsLegacyCards(root));

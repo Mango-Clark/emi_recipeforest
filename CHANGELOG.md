@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Deleted bookmarks remain deleted when EMI stores migration data using a non-UTF-8 default character set.
+
 - Recognize the bundled resource pack as compatible with Minecraft 1.21.1.
 
 - NeoForge 1.21 no longer logs a missing Mixin refmap warning on startup.
