@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import com.google.common.collect.Maps;
 
 import dev.emi.emi.api.recipe.EmiPlayerInventory;
 import dev.emi.emi.api.recipe.EmiRecipe;
@@ -85,24 +84,16 @@ public final class ForestFavorites {
 
         TreeCost originalCost = costs.original();
         TreeCost remainingCost = costs.remaining();
-        Map<EmiIngredient, FlatMaterialCost> originalCosts = Maps.newHashMap(originalCost.costs);
-        Map<EmiIngredient, ChanceMaterialCost> originalChanceCosts = Maps.newHashMap(originalCost.chanceCosts);
+        Map<EmiIngredient, FlatMaterialCost> originalCosts = originalCost.costs;
+        Map<EmiIngredient, ChanceMaterialCost> originalChanceCosts = originalCost.chanceCosts;
         for (FlatMaterialCost cost : remainingCost.costs.values()) {
             if (cost.amount > 0) {
-                long total = originalCosts.getOrDefault(cost.ingredient, cost).amount;
+                long total = Math.max(cost.amount, originalCosts.getOrDefault(cost.ingredient, cost).amount);
                 nextFavorites.add(new EmiFavorite.Synthetic(cost.ingredient, cost.amount, total));
             }
         }
         for (ChanceMaterialCost cost : remainingCost.chanceCosts.values()) {
-            if (cost.getEffectiveAmount() <= 0) {
-                continue;
-            }
-            long needed = cost.getEffectiveAmount();
-            if (originalChanceCosts.containsKey(cost.ingredient)) {
-                ChanceMaterialCost originalChance = originalChanceCosts.get(cost.ingredient);
-                long done = ForestCosts.completedAmount(originalChance, cost);
-                needed = originalChance.getEffectiveAmount() - done;
-            }
+            long needed = ForestCosts.remainingAmount(originalChanceCosts.get(cost.ingredient), cost);
             if (needed > 0) {
                 nextFavorites.add(new EmiFavorite.Synthetic(cost.ingredient, needed, needed));
             }

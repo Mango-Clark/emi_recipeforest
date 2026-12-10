@@ -178,6 +178,17 @@ public final class ForestCosts {
         return expected(original).subtract(expected(remaining)).max(Fraction.ZERO).roundLong(RoundingMode.CEILING);
     }
 
+    /** Remaining quantity shown for a crafting cost in both the forest and EMI favorites. */
+    public static long remainingAmount(FlatMaterialCost original, FlatMaterialCost remaining) {
+        if (remaining == null) return 0;
+        long needed = remaining.getEffectiveAmount();
+        if (!(remaining instanceof ChanceMaterialCost) || original == null || needed > original.getEffectiveAmount()
+                || expected(remaining).subtract(expected(original)).signum() > 0) {
+            return needed;
+        }
+        return Math.max(0, original.getEffectiveAmount() - completedAmount(original, remaining));
+    }
+
     private static Fraction expected(FlatMaterialCost cost) {
         if (cost instanceof ExactChanceMaterialCost exact) {
             return exact.expected;

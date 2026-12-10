@@ -890,6 +890,36 @@ class ForestBehaviorTest {
     }
 
     @Test
+    void skippedByproductProducerAddsOrIncreasesRemainingCosts() throws Exception {
+        Class<?> costsType = runtime.type("io.github.mango_clark.emirecipeforest.forest.ForestCosts");
+        Class<?> inventoryType = runtime.type("dev.emi.emi.api.recipe.EmiPlayerInventory");
+        Class<?> flatCost = runtime.type("dev.emi.emi.bom.FlatMaterialCost");
+        Object target = runtime.stack("byproduct-target", 1);
+        Object byproduct = runtime.stack("byproduct-extra", 1);
+        Object raw = runtime.stack("byproduct-source", 1);
+        Object otherRaw = runtime.stack("byproduct-replacement", 1);
+        Object producer = newTree(runtime.recipe("test:byproduct-producer", List.of(target, byproduct), List.of(raw)));
+        Object consumer = newTree(runtime.recipe("test:byproduct-replacement", byproduct, List.of(otherRaw)));
+        Object inventory = inventoryType.getConstructor(List.class).newInstance(List.of(target));
+        for (long batches : new long[] {1, 2}) {
+            field(consumer, "batches", batches);
+            Object costs = call(costsType, "calculateNew", types(List.class, inventoryType),
+                    List.of(producer, consumer), inventory);
+            Map<?, ?> total = castMap(field(invoke(costs, "getTotal", types()), "costs"));
+            Map<?, ?> progress = castMap(field(invoke(costs, "getProgress", types()), "costs"));
+            assertTrue(total.containsKey(raw));
+            assertFalse(progress.containsKey(raw));
+            assertEquals(batches > 1, total.containsKey(otherRaw));
+            assertEquals(batches, call(costsType, "remainingAmount", types(flatCost, flatCost),
+                    total.get(otherRaw), progress.get(otherRaw)));
+        }
+        Class<?> chanceCost = runtime.type("dev.emi.emi.bom.ChanceMaterialCost");
+        var chance = chanceCost.getConstructor(runtime.type("dev.emi.emi.api.stack.EmiIngredient"), long.class, float.class);
+        assertEquals(4L, call(costsType, "remainingAmount", types(flatCost, flatCost),
+                chance.newInstance(otherRaw, 4L, 0.5f), chance.newInstance(otherRaw, 8L, 0.5f)));
+    }
+
+    @Test
     void bookmarkJsonRoundTripSkipsCorruptRootsAndMissingRecipeWithoutReplacingForest() throws Exception {
         Class<?> jsonObject = runtime.type("com.google.gson.JsonObject");
         Class<?> jsonArray = runtime.type("com.google.gson.JsonArray");
