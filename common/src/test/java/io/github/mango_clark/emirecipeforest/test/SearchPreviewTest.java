@@ -11,12 +11,23 @@ import org.junit.jupiter.api.Test;
 
 class SearchPreviewTest {
     @Test
-    void sourceChangesDiscardAnInFlightPreview() throws Exception {
+    void favoritesChangesDiscardAnInFlightPreviewWithoutCopyingPerFrame() throws Exception {
         try (IsolatedEmiRuntime runtime = new IsolatedEmiRuntime()) {
             Object oldStack = runtime.stack("old", 1);
             Object newStack = runtime.stack("new", 1);
             var source = runtime.type("dev.emi.emi.screen.EmiScreenManager").getField("searchSource");
-            source.set(null, List.of(oldStack));
+            var copies = new java.util.concurrent.atomic.AtomicInteger();
+            List<Object> favorites = new ArrayList<>() {
+                @Override
+                public Object[] toArray() {
+                    copies.incrementAndGet();
+                    return super.toArray();
+                }
+            };
+            favorites.add(oldStack);
+            favorites.add(runtime.stack("old-second", 1));
+            source.set(null, favorites);
+            runtime.type("dev.emi.emi.runtime.EmiSidebars").getField("favorites").set(null, favorites);
             Class<?> search = runtime.type("dev.emi.emi.search.EmiSearch");
             CountDownLatch entered = new CountDownLatch(1);
             CountDownLatch proceed = new CountDownLatch(1);
@@ -28,7 +39,10 @@ class SearchPreviewTest {
                 assertTrue(((List<?>) preview.invoke(null, "query")).isEmpty());
                 advanceFrame(runtime);
                 assertTrue(entered.await(1, TimeUnit.SECONDS));
-                source.set(null, List.of(newStack));
+                assertEquals(1, copies.get());
+                favorites.clear();
+                favorites.add(newStack);
+                preview.getDeclaringClass().getMethod("invalidateFavoritesSearch").invoke(null);
                 assertTrue(((List<?>) preview.invoke(null, "query")).isEmpty());
                 proceed.countDown();
                 List<?> result = List.of();
@@ -39,9 +53,33 @@ class SearchPreviewTest {
                     if (result.isEmpty()) Thread.sleep(10);
                 }
                 assertEquals(List.of(newStack), result);
+                assertEquals(2, copies.get());
             } finally {
                 proceed.countDown();
             }
+        }
+    }
+
+    @Test
+    void failedSearchRetriesWithTheSameSource() throws Exception {
+        try (IsolatedEmiRuntime runtime = new IsolatedEmiRuntime()) {
+            Object stack = runtime.stack("retry", 1);
+            runtime.type("dev.emi.emi.screen.EmiScreenManager").getField("searchSource").set(null, List.of(stack));
+            Class<?> search = runtime.type("dev.emi.emi.search.EmiSearch");
+            var failNext = (java.util.concurrent.atomic.AtomicBoolean) search.getField("failNext").get(null);
+            failNext.set(true);
+            var calls = (java.util.concurrent.atomic.AtomicInteger) search.getField("calls").get(null);
+            var preview = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.BookmarkPreview")
+                    .getMethod("search", String.class);
+            List<?> result = List.of();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+            while (result.isEmpty() && System.nanoTime() < deadline) {
+                advanceFrame(runtime);
+                result = (List<?>) preview.invoke(null, "query");
+                if (result.isEmpty()) Thread.sleep(10);
+            }
+            assertEquals(List.of(stack), result);
+            assertEquals(2, calls.get());
         }
     }
 
@@ -57,6 +95,9 @@ class SearchPreviewTest {
             var preview = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.BookmarkPreview")
                     .getMethod("searchTooltip", String.class);
             assertTrue(((List<?>) preview.invoke(null, "query")).isEmpty());
+            var input = preview.getDeclaringClass().getDeclaredField("searchInput");
+            input.setAccessible(true);
+            assertSame(stacks, input.get(null));
             advanceFrame(runtime);
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
             while (calls.get() < 256 && System.nanoTime() < deadline) Thread.sleep(1);
