@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Recognize the bundled resource pack as compatible with Minecraft 1.21.1.
+
 - NeoForge 1.21 no longer logs a missing Mixin refmap warning on startup.
 
 - Reusing a catalyst across forest roots no longer duplicates its returned quantity.
