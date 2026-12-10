@@ -475,7 +475,12 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 """),
             Map.entry("dev.emi.emi.runtime.EmiSidebars", """
                 package dev.emi.emi.runtime;
-                public final class EmiSidebars { public static java.util.List<? extends dev.emi.emi.api.stack.EmiIngredient> getStacks(dev.emi.emi.config.SidebarType type){return java.util.List.of();} }
+                public final class EmiSidebars {
+                    public static java.util.List<? extends dev.emi.emi.api.stack.EmiIngredient> favorites=java.util.List.of();
+                    public static java.util.List<? extends dev.emi.emi.api.stack.EmiIngredient> getStacks(dev.emi.emi.config.SidebarType type){
+                        return type == dev.emi.emi.config.SidebarType.FAVORITES ? favorites : java.util.List.of();
+                    }
+                }
                 """),
             Map.entry("dev.emi.emi.search.EmiSearch", """
                 package dev.emi.emi.search;
@@ -485,6 +490,7 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                     public static final java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
                     public static boolean matches = true;
                     public static int matchAfter = 0;
+                    public static final java.util.concurrent.atomic.AtomicBoolean failNext = new java.util.concurrent.atomic.AtomicBoolean();
                     public static class CompiledQuery {
                         public CompiledQuery(String query) {}
                         public boolean isEmpty(){return false;}
@@ -492,6 +498,7 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                             int count = calls.incrementAndGet();
                             if(entered!=null) entered.countDown();
                             try { if(proceed!=null) proceed.await(); } catch(InterruptedException e){Thread.currentThread().interrupt();}
+                            if(failNext.getAndSet(false)) throw new IllegalStateException("Test preview failure");
                             return matches && count > matchAfter;
                         }
                     }
@@ -511,7 +518,7 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 """),
             Map.entry("dev.emi.emi.config.SidebarType", """
                 package dev.emi.emi.config; public enum SidebarType {
-                    EMPTY, FAVORITES, RECIPEFOREST_ROOTS;
+                    EMPTY, FAVORITES, LOOKUP_HISTORY, CRAFT_HISTORY, RECIPEFOREST_ROOTS;
                     public static SidebarType fromName(String name) { return RECIPEFOREST_ROOTS; }
                 }
                 """),

@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicLong;
@@ -41,6 +42,8 @@ public final class BookmarkPreview {
     private static final Map<SearchKey, CompletableFuture<List<EmiStack>>> SEARCHES = new LinkedHashMap<>(16, 0.75f, true);
     private static final Map<List<RootSnapshot>, List<EmiStack>> FORESTS = new WeakHashMap<>();
     private static List<? extends EmiIngredient> source;
+    private static List<? extends EmiIngredient> searchInput;
+    private static boolean loggedSearchFailure;
     private static Set<EmiStack> bakedStacks;
 
     private BookmarkPreview() {
@@ -58,6 +61,8 @@ public final class BookmarkPreview {
         SEARCHES.clear();
         SEARCH_WORKER.getQueue().clear();
         source = null;
+        searchInput = null;
+        loggedSearchFailure = false;
         bakedStacks = null;
     }
 
@@ -93,6 +98,10 @@ public final class BookmarkPreview {
         }
         if (source != currentSource || bakedStacks != EmiSearch.bakedStacks) {
             invalidateSearch();
+            boolean mutable = currentSource == EmiSidebars.getStacks(SidebarType.FAVORITES)
+                    || currentSource == EmiSidebars.getStacks(SidebarType.LOOKUP_HISTORY)
+                    || currentSource == EmiSidebars.getStacks(SidebarType.CRAFT_HISTORY);
+            searchInput = mutable ? List.copyOf(currentSource) : currentSource;
             source = currentSource;
             bakedStacks = EmiSearch.bakedStacks;
         }
@@ -101,20 +110,30 @@ public final class BookmarkPreview {
         }
         SearchKey key = new SearchKey(query, limit);
         CompletableFuture<List<EmiStack>> cached = SEARCHES.get(key);
-        if (cached == null) {
+        if (cached != null) {
+            if (!cached.isDone()) return List.of();
             try {
-                long generation = SEARCH_GENERATION.get();
-                cached = CompletableFuture.supplyAsync(() -> calculateSearch(query, currentSource, limit, generation), SEARCH_WORKER)
-                        .exceptionally(exception -> List.of());
-            } catch (RejectedExecutionException exception) {
-                return List.of();
-            }
-            SEARCHES.put(key, cached);
-            if (SEARCHES.size() > MAX_CACHED_SEARCHES) {
-                SEARCHES.remove(SEARCHES.keySet().iterator().next());
+                return cached.join();
+            } catch (CompletionException exception) {
+                SEARCHES.remove(key, cached);
+                if (!loggedSearchFailure) {
+                    loggedSearchFailure = true;
+                    Constants.LOG.warn("Could not calculate a RecipeForest search bookmark preview", exception.getCause());
+                }
             }
         }
-        return cached.getNow(List.of());
+        try {
+            long generation = SEARCH_GENERATION.get();
+            List<? extends EmiIngredient> input = searchInput;
+            cached = CompletableFuture.supplyAsync(() -> calculateSearch(query, input, limit, generation), SEARCH_WORKER);
+        } catch (RejectedExecutionException exception) {
+            return List.of();
+        }
+        SEARCHES.put(key, cached);
+        if (SEARCHES.size() > MAX_CACHED_SEARCHES) {
+            SEARCHES.remove(SEARCHES.keySet().iterator().next());
+        }
+        return List.of();
     }
 
     private static List<EmiStack> calculateSearch(String query, List<? extends EmiIngredient> ingredients, int limit, long generation) {
