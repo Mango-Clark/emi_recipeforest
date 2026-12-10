@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep saved forest goals when a recipe changes the order of its outputs.
+
 - Save all RecipeForest settings together when restoring defaults.
 
 - Keep saved forests with damaged roots and restore the roots that can still be read.

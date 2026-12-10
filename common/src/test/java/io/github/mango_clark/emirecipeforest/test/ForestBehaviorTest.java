@@ -706,6 +706,47 @@ class ForestBehaviorTest {
     }
 
     @Test
+    void snapshotRetainsFirstOutputAcrossReorderAndRejectsMissingGoals() throws Exception {
+        String recipeId = "snapshot:reordered";
+        Object goal = runtime.stack("first-goal", 1);
+        Object secondary = runtime.stack("secondary-goal", 1);
+        Object recipe = runtime.recipe(recipeId, List.of(goal, secondary), List.of());
+        registerRecipe(recipe);
+        Object root = call(manager, "add", types("dev.emi.emi.api.recipe.EmiRecipe"), recipe);
+        Class<?> snapshotType = runtime.type("io.github.mango_clark.emirecipeforest.forest.RootSnapshot");
+        Class<?> jsonType = runtime.type("com.google.gson.JsonObject");
+        Object snapshot = call(snapshotType, "capture", types("dev.emi.emi.bom.MaterialTree"), root);
+        Object encoded = invoke(snapshot, "toJson", types());
+        Object restoredSnapshot = call(snapshotType, "fromJson", types(jsonType), encoded);
+        Object empty = runtime.type("dev.emi.emi.api.stack.EmiStack").getField("EMPTY").get(null);
+
+        field(goal, "serializable", false);
+        Object unavailable = call(snapshotType, "capture", types("dev.emi.emi.bom.MaterialTree"), root);
+        Object unavailableJson = invoke(unavailable, "toJson", types());
+        unavailable = call(snapshotType, "fromJson", types(jsonType), unavailableJson);
+        field(goal, "serializable", true);
+
+        call(manager, "beginRecipeReload", types());
+        registerRecipe(runtime.recipe(recipeId, List.of(secondary, goal), List.of()));
+        call(manager, "finishRecipeReload", types());
+        assertEquals(goal, field(field(call(manager, "getSelectedTree", types()), "goal"), "ingredient"));
+        assertEquals(goal, invoke(restoredSnapshot, "previewOutput", types()));
+        assertEquals(goal, field(field(invoke(restoredSnapshot, "restore", types()), "goal"), "ingredient"));
+        assertSame(empty, invoke(unavailable, "previewOutput", types()));
+        assertNull(invoke(unavailable, "restore", types()));
+
+        Object legacyJson = jsonObject();
+        addProperty(legacyJson, "recipe", recipeId);
+        Object legacy = call(snapshotType, "fromJson", types(jsonType), legacyJson);
+        assertEquals(secondary, invoke(legacy, "previewOutput", types()));
+        assertEquals(secondary, field(field(invoke(legacy, "restore", types()), "goal"), "ingredient"));
+
+        registerRecipe(runtime.recipe(recipeId, secondary, List.of()));
+        assertSame(empty, invoke(restoredSnapshot, "previewOutput", types()));
+        assertNull(invoke(restoredSnapshot, "restore", types()));
+    }
+
+    @Test
     void snapshotRestoresFoldStateByIngredientAfterInputsReorder() throws Exception {
         Object left = runtime.stack("fold-left", 1);
         Object right = runtime.stack("fold-right", 1);
