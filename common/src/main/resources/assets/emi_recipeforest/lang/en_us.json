@@ -54,7 +54,7 @@
   "screen.emi_recipeforest.settings.list_length": "Maximum list rows",
   "screen.emi_recipeforest.settings.list_length.tooltip": "Limits the number of root rows visible at once in List layout.\nAdditional roots remain available through the scrollbar.\nRange: §61–256§r. Default: §664§r.",
   "screen.emi_recipeforest.settings.grid_size": "Root grid size",
-  "screen.emi_recipeforest.settings.grid_size.tooltip": "Sets how many root cells appear on each Grid page.\nColumns: §61–16§r. Rows: §61–8§r. Default: §68 × 2§r.",
+  "screen.emi_recipeforest.settings.grid_size.tooltip": "Sets how many root cells appear on each Grid page.\nColumns: §61–16§r. Rows: §61–8§r. Default: §68 × 2§r.\nThe grid uses fewer rows or columns when the window is small.",
   "screen.emi_recipeforest.settings.grid_size.columns": "Columns",
   "screen.emi_recipeforest.settings.grid_size.rows": "Rows",
   "screen.emi_recipeforest.settings.columns": "Root columns: %s",

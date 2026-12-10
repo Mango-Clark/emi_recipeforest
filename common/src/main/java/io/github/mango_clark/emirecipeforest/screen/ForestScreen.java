@@ -319,7 +319,9 @@ public class ForestScreen extends BoMScreen {
 
 	private int rootPanelWidth() {
 		int available = Math.max(0, width - ROOT_PANEL_MARGIN * 2);
-		return Math.min(available, Math.min(192, Math.max(100, width / 3)));
+		int preferredWidth = ForestBookmarks.getRootLayout() == ForestBookmarks.RootLayout.GRID
+			? Math.max(192, ForestBookmarks.getRootGridColumns() * ROOT_CELL_SIZE + 8) : 192;
+		return Math.min(available, Math.min(preferredWidth, Math.max(100, width / 3)));
 	}
 
 	private int rootPanelLeft() {
