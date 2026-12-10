@@ -35,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep mouse back bindings from activating the central batch and crafting mode controls.
+
 - Save EMI favorites and history on file systems that do not support atomic replacement.
 
 - Keep saved forest goals when a recipe changes the order of its outputs.
