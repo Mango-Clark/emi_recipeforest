@@ -10,6 +10,7 @@ import java.util.Objects;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 
 import dev.emi.emi.EmiPort;
 import dev.emi.emi.api.EmiApi;
@@ -59,8 +60,12 @@ public final class RootSnapshot {
         Map<String, FoldKey> foldKeys = new LinkedHashMap<>();
         captureFolds(tree.goal, "", folds, foldKeys);
         List<EmiStack> outputs = tree.goal.recipe.getOutputs();
-        JsonElement goal = !outputs.isEmpty() && outputs.getFirst().equals(tree.goal.ingredient)
-                ? null : EmiIngredientSerializer.getSerialized(tree.goal.ingredient);
+        JsonElement goal = null;
+        if (outputs.size() != 1 || !outputs.getFirst().equals(tree.goal.ingredient)) {
+            goal = EmiIngredientSerializer.getSerialized(tree.goal.ingredient);
+            // An empty encoding keeps an unsupported goal distinct from the legacy first-output default.
+            if (goal == null) goal = new JsonPrimitive("");
+        }
         return new RootSnapshot(tree.goal.recipe.getId().toString(), tree.batches, goal, resolutions, folds, foldKeys);
     }
 
@@ -148,29 +153,33 @@ public final class RootSnapshot {
     /** Returns the saved goal output without rebuilding the material tree. */
     public EmiStack previewOutput() {
         EmiRecipe recipe = EmiApi.getRecipeManager().getRecipe(EmiPort.id(recipeId));
+        return selectOutput(recipe);
+    }
+
+    private EmiStack selectOutput(EmiRecipe recipe) {
         if (recipe == null || !recipe.supportsRecipeTree() || recipe.getOutputs().isEmpty()) {
             return EmiStack.EMPTY;
         }
         if (goal == null) {
             return recipe.getOutputs().getFirst();
         }
+        if (goal.isJsonPrimitive() && goal.getAsString().isEmpty()) {
+            return EmiStack.EMPTY;
+        }
         EmiIngredient savedGoal = EmiIngredientSerializer.getDeserialized(goal.deepCopy());
-        return recipe.getOutputs().stream().filter(savedGoal::equals).findFirst().orElse(EmiStack.EMPTY);
+        return savedGoal.isEmpty() ? EmiStack.EMPTY
+                : recipe.getOutputs().stream().filter(savedGoal::equals).findFirst().orElse(EmiStack.EMPTY);
     }
 
-    /** Rebuilds this root, or returns null when its recipe is missing or unsupported. */
+    /** Rebuilds this root, or returns null when its recipe or goal is missing or unsupported. */
     public MaterialTree restore() {
         EmiRecipe recipe = EmiApi.getRecipeManager().getRecipe(EmiPort.id(recipeId));
-        if (recipe == null || !recipe.supportsRecipeTree()) {
+        EmiStack output = selectOutput(recipe);
+        if (output.isEmpty()) {
             return null;
         }
         MaterialTree tree = new MaterialTree(recipe);
-        if (goal != null) {
-            EmiIngredient savedGoal = EmiIngredientSerializer.getDeserialized(goal.deepCopy());
-            EmiStack output = recipe.getOutputs().stream().filter(savedGoal::equals).findFirst().orElse(null);
-            if (output == null) {
-                return null;
-            }
+        if (!output.equals(tree.goal.ingredient)) {
             tree.goal = new MaterialNode(output);
             tree.goal.defineRecipe(recipe);
             tree.recalculate();
