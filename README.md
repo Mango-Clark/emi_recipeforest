@@ -9,6 +9,7 @@ EMI addon for managing multiple recipe roots and viewing their combined material
 - Existing bookmarks migrate into `emi.json`. RecipeForest keeps the legacy entries in `config/emi_recipeforest.json` as a backup. EMI can discard RecipeForest entries if it saves favorites while the addon is absent.
 - If `config/emi_recipeforest.json` is damaged or uses an unsupported schema, RecipeForest leaves it untouched. Close the game and copy the file to a safe backup before editing. For damaged JSON, repair only invalid entries and keep the valid settings and legacy bookmarks. For an unsupported schema, use a RecipeForest version that supports it; do not change its schema number. Alternatively, move the original aside and restart to create fresh settings; retain the backup for later recovery. Modern favorites in `emi.json` are separate.
 - If a settings write fails, check the game log and fix the filesystem problem. Changes stay in memory and are retried on the next settings change or EMI reload; they are not guaranteed to survive closing the game. When an unreadable file is protected, back it up and restart instead.
+- On file systems without atomic moves, EMI saves replace `emi.json` with a completed temporary copy using the file system’s normal move operation. After an interruption during that replacement, recover favorites and history from an `emi.json` backup.
 
 ## Compatibility
 
