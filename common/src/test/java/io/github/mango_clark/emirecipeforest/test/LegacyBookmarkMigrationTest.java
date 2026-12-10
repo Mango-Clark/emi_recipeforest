@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -75,52 +76,6 @@ class LegacyBookmarkMigrationTest {
             Object settings = json.getMethod("getAsJsonObject", String.class).invoke(saved, "settings");
             Object listLength = json.getMethod("get", String.class).invoke(settings, "listLength");
             assertEquals(12, runtime.type("com.google.gson.JsonElement").getMethod("getAsInt").invoke(listLength));
-        }
-    }
-
-    @Test
-    void cp949ReceiptKeepsDeletedFavoritesDeleted() throws Exception {
-        try (IsolatedEmiRuntime runtime = new IsolatedEmiRuntime()) {
-            Path config = directory.resolve("config/emi_recipeforest.json");
-            Files.createDirectories(config.getParent());
-            Class<?> json = runtime.type("com.google.gson.JsonObject");
-            Class<?> element = runtime.type("com.google.gson.JsonElement");
-            Class<?> array = runtime.type("com.google.gson.JsonArray");
-            Object card = json.getConstructor().newInstance();
-            json.getMethod("addProperty", String.class, String.class).invoke(card, "type", "search");
-            json.getMethod("addProperty", String.class, String.class).invoke(card, "query", "old");
-            Object cards = array.getConstructor().newInstance();
-            array.getMethod("add", element).invoke(cards, card);
-            Object root = json.getConstructor().newInstance();
-            json.getMethod("addProperty", String.class, Number.class).invoke(root, "schema", 3);
-            json.getMethod("add", String.class, element).invoke(root, "bookmarks", cards);
-            Class<?> gson = runtime.type("com.google.gson.Gson");
-            Object codec = gson.getConstructor().newInstance();
-            Files.writeString(config, (String) gson.getMethod("toJson", Object.class).invoke(codec, root));
-            Files.createDirectory(config.resolveSibling("emi_recipeforest.json.tmp"));
-            var minecraft = runtime.type("net.minecraft.client.Minecraft");
-            minecraft.getField("gameDirectory").set(minecraft.getMethod("getInstance").invoke(null), directory.toFile());
-            Path emiFile = directory.resolve("emi.json");
-            runtime.type("dev.emi.emi.runtime.EmiPersistentData").getField("FILE").set(null, emiFile.toFile());
-            var load = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks").getMethod("load");
-            var favorites = (List<?>) runtime.type("dev.emi.emi.runtime.EmiFavorites").getField("favorites").get(null);
-            gson.getField("korean").setBoolean(null, true);
-            load.invoke(null);
-            assertEquals(1, favorites.size());
-            favorites.clear();
-            String saved = Files.readString(emiFile);
-            var charsetField = java.nio.charset.Charset.class.getDeclaredField("defaultCharset");
-            charsetField.setAccessible(true);
-            var originalCharset = java.nio.charset.Charset.defaultCharset();
-            try {
-                var korean = java.nio.charset.Charset.forName("MS949");
-                Files.write(emiFile, saved.getBytes(korean));
-                charsetField.set(null, korean);
-                load.invoke(null);
-                assertTrue(favorites.isEmpty());
-            } finally {
-                charsetField.set(null, originalCharset);
-            }
         }
     }
 
@@ -209,8 +164,9 @@ class LegacyBookmarkMigrationTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"0, false", "1, false", "3, false", "1, true"})
-    void retryAfterCompletionWriteFailurePreservesEdits(int removed, boolean preexistingCopy) throws Exception {
+    @CsvSource({"0, false, UTF-8", "1, false, UTF-8", "3, false, UTF-8",
+            "1, true, UTF-8", "1, false, MS949", "3, false, MS949"})
+    void retryAfterCompletionWriteFailurePreservesEdits(int removed, boolean preexistingCopy, String charset) throws Exception {
         try (IsolatedEmiRuntime runtime = new IsolatedEmiRuntime()) {
             Class<?> json = runtime.type("com.google.gson.JsonObject");
             Class<?> element = runtime.type("com.google.gson.JsonElement");
@@ -263,6 +219,7 @@ class LegacyBookmarkMigrationTest {
             }
             List<?> expectedFavorites = new ArrayList<>(favorites.subList(removed, favorites.size()));
             favorites.subList(0, removed).clear();
+            gson.getField("korean").setBoolean(null, true);
             persistentData.getMethod("save").invoke(null);
             Object editedFavorites = diskFavorites.invoke(decode.invoke(codec, Files.readString(emiFile), json), "favorites");
 
@@ -272,10 +229,25 @@ class LegacyBookmarkMigrationTest {
                     diskFavorites.invoke(decode.invoke(codec, Files.readString(emiFile), json), "favorites").toString());
 
             Files.delete(blockedWrite);
-            load.invoke(null);
+            String editedEmi = Files.readString(emiFile);
+            Charset emiCharset = Charset.forName(charset);
+            Files.writeString(emiFile, editedEmi, emiCharset);
+            // Re-enter through the startup path without the same process's pending write.
+            var dirty = load.getDeclaringClass().getDeclaredField("dirty");
+            dirty.setAccessible(true);
+            dirty.setBoolean(null, false);
+            var defaultCharset = Charset.class.getDeclaredField("defaultCharset");
+            defaultCharset.setAccessible(true);
+            Charset originalCharset = Charset.defaultCharset();
+            try {
+                defaultCharset.set(null, emiCharset);
+                load.invoke(null);
+            } finally {
+                defaultCharset.set(null, originalCharset);
+            }
             assertEquals(expectedFavorites, favorites);
             assertEquals(editedFavorites.toString(),
-                    diskFavorites.invoke(decode.invoke(codec, Files.readString(emiFile), json), "favorites").toString());
+                    diskFavorites.invoke(decode.invoke(codec, Files.readString(emiFile, emiCharset), json), "favorites").toString());
             Object saved = gson.getMethod("fromJson", String.class, Class.class)
                     .invoke(codec, Files.readString(config), json);
             Object migrated = json.getMethod("get", String.class).invoke(saved, "favoritesMigrated");
