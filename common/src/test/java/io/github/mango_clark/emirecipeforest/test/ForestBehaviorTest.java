@@ -230,6 +230,52 @@ class ForestBehaviorTest {
     }
 
     @Test
+    void resetSavesAllSettingsTogetherAndRetriesRejectedWrite() throws Exception {
+        Class<?> bookmarks = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks");
+        Object defaults = call(bookmarks, "captureConfigState", types());
+        Class<?> scope = runtime.type(bookmarks.getName() + "$ResolutionScope");
+        Class<?> layout = runtime.type(bookmarks.getName() + "$RootLayout");
+        Class<?> quantity = runtime.type(bookmarks.getName() + "$QuantityMode");
+        call(bookmarks, "setResolutionScope", types(scope), enumConstant(scope, "SELECTED_ROOT"));
+        call(bookmarks, "setRootLayout", types(layout), enumConstant(layout, "GRID"));
+        call(bookmarks, "setQuantityMode", types(quantity), enumConstant(quantity, "TEXT"));
+        call(bookmarks, "setForestKeyCode", types(int.class), 71);
+        call(bookmarks, "setBoxEnabled", types(boolean.class), false);
+        call(bookmarks, "setStacksPerBox", types(int.class), 9);
+        call(bookmarks, "setRootGridSize", types(int.class, int.class), 6, 4);
+        call(bookmarks, "setListLength", types(int.class), 12);
+        Object previous = call(bookmarks, "captureConfigState", types());
+        assertEquals(8, invoke(defaults, "countChanges", types(previous.getClass()), previous));
+
+        Path config = gameDirectory.resolve("config/emi_recipeforest.json");
+        String original = Files.readString(config);
+        Path blocked = Files.createDirectory(config.resolveSibling("emi_recipeforest.json.tmp"));
+        call(bookmarks, "resetConfig", types());
+        assertEquals(defaults, call(bookmarks, "captureConfigState", types()));
+        assertEquals(original, Files.readString(config));
+        Class<?> forestBind = runtime.type("io.github.mango_clark.emirecipeforest.input.ForestBind");
+        var bind = forestBind.getField("INSTANCE").get(null);
+        call(runtime.type("dev.emi.emi.input.EmiInput"), "setCurrentModifiers", types(int.class), 0);
+        assertTrue((boolean) invoke(bind, "matchesKey", types(int.class, int.class), 70, 0));
+
+        Files.delete(blocked);
+        var writes = runtime.type("com.google.gson.Gson").getDeclaredField("nextId");
+        writes.setAccessible(true);
+        int before = writes.getInt(null);
+        call(bookmarks, "load", types());
+        assertEquals(before + 1, writes.getInt(null));
+        assertEquals(defaults, call(bookmarks, "captureConfigState", types()));
+        assertFalse(Files.exists(blocked));
+
+        call(bookmarks, "restoreConfigState", types(previous.getClass()), previous);
+        before = writes.getInt(null);
+        call(bookmarks, "resetConfig", types());
+        assertEquals(before + 1, writes.getInt(null));
+        call(bookmarks, "load", types());
+        assertEquals(defaults, call(bookmarks, "captureConfigState", types()));
+    }
+
+    @Test
     void configSnapshotCountsAndRevertsRecipeForestChanges() throws Exception {
         Class<?> bookmarks = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks");
         Object original = call(bookmarks, "captureConfigState", types());
