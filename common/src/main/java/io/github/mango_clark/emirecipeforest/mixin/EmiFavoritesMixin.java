@@ -1,6 +1,8 @@
 package io.github.mango_clark.emirecipeforest.mixin;
 
 import dev.emi.emi.api.recipe.EmiPlayerInventory;
+import dev.emi.emi.bom.BoM;
+import dev.emi.emi.bom.MaterialTree;
 import dev.emi.emi.runtime.EmiFavorites;
 import dev.emi.emi.runtime.EmiFavorite;
 import dev.emi.emi.api.stack.EmiIngredient;
@@ -33,7 +35,8 @@ public abstract class EmiFavoritesMixin {
     @Inject(method = "updateSynthetic", at = @At("HEAD"), cancellable = true)
     private static void recipeForest$updateSynthetic(EmiPlayerInventory inventory, CallbackInfo ci) {
         BookmarkPreview.invalidateFavoritesSearch();
-        if (ForestManager.size() > 1 && ForestManager.isCraftingMode()) {
+        MaterialTree selected = ForestManager.getSelectedTree();
+        if (selected != null && BoM.tree == selected && ForestManager.isCraftingMode()) {
             ForestFavorites.updateSynthetic(inventory);
             ci.cancel();
         }

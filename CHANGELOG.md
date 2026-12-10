@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Use the same crafting favorites calculation and completion state for single-root and multi-root forests.
+
 - Allow panning to all cost and remainder rows in deep forests.
 
 - Show up to 16 configured root grid columns when the window is wide enough.
