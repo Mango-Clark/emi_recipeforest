@@ -111,6 +111,7 @@ public final class EmiCompatibility {
                 requireField(targetClass, "craftingMode", "Z", true, missing);
                 requireMethod(targetClass, "setGoal", "(Ldev/emi/emi/api/recipe/EmiRecipe;)V", true, missing);
             }
+            case "dev.emi.emi.bom.MaterialNode" -> requireMaterialNodeMerge(targetClass, missing);
             case "dev.emi.emi.bom.MaterialTree" -> {
                 requireMethod(targetClass, "<init>", "(Ldev/emi/emi/api/recipe/EmiRecipe;)V", false, missing);
                 requireField(targetClass, "goal", "Ldev/emi/emi/bom/MaterialNode;", false, missing);
@@ -400,6 +401,13 @@ public final class EmiCompatibility {
         }
         missing.add((owner == null ? "<missing-class>" : owner.name) + '.' + methodName + methodDescriptor
                 + " exactly " + expectedCount + " NEW " + type + " instructions");
+    }
+
+    private static void requireMaterialNodeMerge(ClassNode owner, List<String> missing) {
+        requireField(owner, "consumeChance", "F", false, missing);
+        requireMethodInvocations(owner, "defineRecipe", "(Ldev/emi/emi/api/recipe/EmiRecipe;)V",
+                Opcodes.INVOKESTATIC, "dev/emi/emi/api/stack/EmiIngredient", "areEqual",
+                "(Ldev/emi/emi/api/stack/EmiIngredient;Ldev/emi/emi/api/stack/EmiIngredient;)Z", 2, missing);
     }
 
     private static void requireMethodInvocations(ClassNode owner, String methodName, String methodDescriptor,
@@ -709,6 +717,7 @@ public final class EmiCompatibility {
             requireField(materialNode, "recipe", "Ldev/emi/emi/api/recipe/EmiRecipe;", false, missing);
             requireField(materialNode, "children", "Ljava/util/List;", false, missing);
             requireField(materialNode, "state", "Ldev/emi/emi/bom/FoldState;", false, missing);
+            requireMaterialNodeMerge(materialNode, missing);
             requireMethod(reloadManager, "isLoaded", "()Z", true, missing);
             requireMethod(reloadWorker, "run", "()V", false, missing);
             requireReloadWorkerCompletion(reloadWorker, missing);
