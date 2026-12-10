@@ -4,7 +4,7 @@
   "package": "io.github.mango_clark.emirecipeforest.mixin",
   "plugin": "io.github.mango_clark.emirecipeforest.mixin.EmiRecipeForestMixinPlugin",
   "refmap": "${mod_id}.refmap.json",
-  "compatibilityLevel": "JAVA_18",
+  "compatibilityLevel": "JAVA_21",
   "mixins": [],
   "client": [
     "BoMMixin",
