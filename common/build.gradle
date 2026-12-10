@@ -19,6 +19,7 @@ legacyForge {
 configurations { forgeEmiArtifact }
 
 dependencies {
+    compileOnly "io.github.llamalad7:mixinextras-common:${mixin_extras_version}"
     forgeEmiArtifact("dev.emi:emi-forge:${emi_version}") { transitive = false }
     compileOnly "dev.emi:emi-xplat-mojmap:${emi_version}"
     compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.5'

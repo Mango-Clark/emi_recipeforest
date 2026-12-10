@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Require Fabric Loader 0.14.25 or newer for the bundled MixinExtras library.
+
 - Release notes include changes from both supported Minecraft versions.
 
 - Normalize archive entry order and timestamps for repeatable builds.
@@ -34,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Download manually published test builds for Minecraft 1.21.1 and 1.20.1 from GitHub Releases.
 
 ### Fixed
+
+- Keep separate recipe inputs when the same ingredient has different consumption chances.
 
 - Refresh crafting progress and recipe suggestions when the inventory changes with the forest open.
 
