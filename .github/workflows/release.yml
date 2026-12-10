@@ -213,19 +213,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          {
-            echo "Minecraft 1.21.1: Fabric and NeoForge"
-            echo "Minecraft 1.20.1: Fabric and Forge"
-            echo "1.21 source: $PRIMARY_SHA"
-            echo "1.20 source: $LEGACY_SHA"
-            echo
-            awk -v heading="## [$RELEASE_VERSION] - " '
-              index($0, heading) == 1 { capture = 1; next }
-              capture && /^## \[/ { exit }
-              capture { print }
-              END { if (!capture) exit 1 }
-            ' CHANGELOG.md
-          } > release-notes.md
+          if ! git cat-file -e "$LEGACY_SHA^{commit}"; then
+            git fetch --no-tags origin "$LEGACY_SHA"
+          fi
+          python3 .github/scripts/release-notes.py
           test -s release-notes.md
 
       - name: Check GitHub CLI
