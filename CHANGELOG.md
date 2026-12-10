@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Use a patched checkout action in release and Snapshot workflows.
+
 - Use local artifact actions with updated bundled HTTP and XML dependencies in release and Snapshot workflows.
 
 - Use the local Java setup action with an updated XML parser in release and Snapshot workflows.
