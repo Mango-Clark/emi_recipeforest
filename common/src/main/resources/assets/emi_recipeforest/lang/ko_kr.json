@@ -54,7 +54,7 @@
   "screen.emi_recipeforest.settings.list_length": "목록 최대 행 수",
   "screen.emi_recipeforest.settings.list_length.tooltip": "목록 배치에서 한 번에 표시할 루트 행 수를 제한합니다.\n나머지 루트는 스크롤바로 계속 볼 수 있습니다.\n범위: §61–256§r, 기본값: §664§r.",
   "screen.emi_recipeforest.settings.grid_size": "루트 격자 크기",
-  "screen.emi_recipeforest.settings.grid_size.tooltip": "격자 한 페이지에 표시할 루트 셀 수를 설정합니다.\n열: §61–16§r, 행: §61–8§r, 기본값: §68 × 2§r.",
+  "screen.emi_recipeforest.settings.grid_size.tooltip": "격자 한 페이지에 표시할 루트 셀 수를 설정합니다.\n열: §61–16§r, 행: §61–8§r, 기본값: §68 × 2§r.\n창이 작으면 표시할 행이나 열 수가 줄어듭니다.",
   "screen.emi_recipeforest.settings.grid_size.columns": "열",
   "screen.emi_recipeforest.settings.grid_size.rows": "행",
   "screen.emi_recipeforest.settings.columns": "루트 열: %s",
