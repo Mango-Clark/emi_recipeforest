@@ -28,6 +28,7 @@
     "EmiScreenManagerMixin",
     "EmiPersistentDataMixin",
     "MaterialTreeMixin",
+    "MaterialNodeMixin",
     "RecipeScreenMixin"
   ],
   "server": [],

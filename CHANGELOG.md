@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep separate recipe inputs when the same ingredient has different consumption chances.
+
 - Show every material still needed when inventory replaces a recipe that would have supplied byproducts.
 
 - Keep bookmark previews consistent while favorites and history change, and retry failed searches.
