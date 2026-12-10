@@ -53,3 +53,9 @@ jar {
             'MixinConfigs': "${mod_id}.mixins.json"
     ])
 }
+
+// Pass NeoForm the exact mapping artifact so Gradle verifies the ZIP before use.
+tasks.named('createMinecraftArtifacts') {
+    addArtifactsToManifest(configurations.detachedConfiguration(
+            dependencies.create("de.oceanlabs.mcp:mcp_config:${minecraft_version}-20230612.114412@zip")))
+}
