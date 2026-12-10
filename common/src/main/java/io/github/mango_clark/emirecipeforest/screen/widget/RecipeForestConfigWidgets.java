@@ -240,22 +240,11 @@ public final class RecipeForestConfigWidgets {
         Minecraft client = Minecraft.getInstance();
         client.setScreen(new ConfirmScreen(confirmed -> {
             if (confirmed) {
-                resetSettings();
+                ForestBookmarks.resetConfig();
             }
             client.setScreen(screen);
         }, Component.translatable("screen.emi_recipeforest.settings.reset.confirm.title"),
                 Component.translatable("screen.emi_recipeforest.settings.reset.confirm.body")));
-    }
-
-    private static void resetSettings() {
-        ForestBookmarks.setResolutionScope(ResolutionScope.ALL_ROOTS);
-        ForestBookmarks.setRootLayout(RootLayout.LIST);
-        ForestBookmarks.setQuantityMode(ForestBookmarks.QuantityMode.ICON);
-        ForestBind.INSTANCE.setToDefault();
-        ForestBookmarks.setBoxEnabled(true);
-        ForestBookmarks.setStacksPerBox(27);
-        ForestBookmarks.setRootGridSize(8, 2);
-        ForestBookmarks.setListLength(ForestBookmarks.DEFAULT_LIST_LENGTH);
     }
 
     private static Component enumLabel(String setting, Enum<?> value) {

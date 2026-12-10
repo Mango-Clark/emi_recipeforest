@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Save all RecipeForest settings together when restoring defaults.
+
 - Keep saved forests with damaged roots and restore the roots that can still be read.
 
 - Recognize the bundled resource pack as compatible with Minecraft 1.20.1.

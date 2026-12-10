@@ -345,6 +345,13 @@ public final class ForestBookmarks {
         save();
     }
 
+    /** Applies the default settings and the actual EMI binding in one reset. */
+    public static void resetConfig() {
+        restoreConfigState(new ConfigState(ResolutionScope.ALL_ROOTS, RootLayout.LIST, QuantityMode.ICON,
+                defaultForestBindings(), true, 27, 8, 2, DEFAULT_LIST_LENGTH));
+        ForestBind.INSTANCE.reloadFromBookmarks();
+    }
+
     /** Immutable configuration-screen state used by EMI's Revert operation. */
     public record ConfigState(ResolutionScope resolutionScope, RootLayout rootLayout, QuantityMode quantityMode,
             List<ForestBinding> forestBindings, boolean boxEnabled, int stacksPerBox, int rootGridColumns,
