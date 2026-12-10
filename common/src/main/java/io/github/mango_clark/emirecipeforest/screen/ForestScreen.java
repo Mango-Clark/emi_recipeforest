@@ -1,10 +1,8 @@
 package io.github.mango_clark.emirecipeforest.screen;
 
 import java.util.List;
-import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -197,41 +195,30 @@ public class ForestScreen extends BoMScreen {
 			playerInv = nextInventory;
 			TreeCost progressTreeCost = forestCosts.getProgress();
 			TreeCost totalTreeCost = forestCosts.getTotal();
-			Map<EmiIngredient, FlatMaterialCost> progressCosts = progressTreeCost.costs.values().stream()
-				.collect(Collectors.toMap(c -> c.ingredient, c -> c));
-			Map<EmiIngredient, ChanceMaterialCost> chanceProgressCosts = progressTreeCost.chanceCosts.values().stream()
-				.collect(Collectors.toMap(c -> c.ingredient, c -> c));
-
 			costs.clear();
 
-			List<FlatMaterialCost> treeCosts = Stream.concat(
-				totalTreeCost.costs.values().stream(),
-				totalTreeCost.chanceCosts.values().stream()
-			).sorted((a, b) -> Integer.compare(
+			boolean crafting = ForestManager.isCraftingMode();
+			Stream<FlatMaterialCost> rows = Stream.concat(
+				totalTreeCost.costs.values().stream(), totalTreeCost.chanceCosts.values().stream());
+			if (crafting) {
+				rows = Stream.concat(rows, Stream.concat(
+					progressTreeCost.costs.values().stream().filter(c -> !totalTreeCost.costs.containsKey(c.ingredient)),
+					progressTreeCost.chanceCosts.values().stream()
+						.filter(c -> !totalTreeCost.chanceCosts.containsKey(c.ingredient))));
+			}
+			List<FlatMaterialCost> treeCosts = rows.sorted((a, b) -> Integer.compare(
 				EmiStackList.getIndex(a.ingredient.getEmiStacks().get(0)),
 				EmiStackList.getIndex(b.ingredient.getEmiStacks().get(0))
 			)).toList();
 			int cy = nodeHeight * NODE_VERTICAL_SPACING * 2;
 			int costX = 0;
 			for (FlatMaterialCost node : treeCosts) {
-				Cost cost = new Cost(node, costX, cy, false);
-				if (ForestManager.isCraftingMode()) {
-					if (node instanceof ChanceMaterialCost cmc) {
-						if (!chanceProgressCosts.containsKey(node.ingredient)) {
-							cost.alreadyDone = node.getEffectiveAmount();
-						} else {
-							ChanceMaterialCost progress = chanceProgressCosts.get(node.ingredient);
-							cost.alreadyDone = ForestCosts.completedAmount(cmc, progress);
-						}
-					} else {
-						if (!progressCosts.containsKey(node.ingredient)) {
-							cost.alreadyDone = node.amount;
-						} else {
-							FlatMaterialCost progress = progressCosts.get(node.ingredient);
-							cost.alreadyDone = node.amount - progress.amount;
-						}
-					}
-				}
+				FlatMaterialCost remaining = node instanceof ChanceMaterialCost
+					? progressTreeCost.chanceCosts.get(node.ingredient) : progressTreeCost.costs.get(node.ingredient);
+				long needed = crafting ? ForestCosts.remainingAmount(node, remaining) : node.getEffectiveAmount();
+				FlatMaterialCost shown = needed > node.getEffectiveAmount() ? remaining : node;
+				Cost cost = new Cost(shown, costX, cy, false);
+				cost.alreadyDone = shown.getEffectiveAmount() - needed;
 				costs.add(cost);
 				costX += 16 + COST_HORIZONTAL_SPACING + cost.getReservedAmountOverflow();
 			}
