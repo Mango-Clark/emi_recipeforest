@@ -73,6 +73,7 @@ public class ForestScreen extends BoMScreen {
 	private static final int NODE_HORIZONTAL_SPACING = 8;
 	private static final int NODE_VERTICAL_SPACING = 20;
 	private static final int COST_HORIZONTAL_SPACING = 8;
+	private static final int COST_ROW_SPACING = 40;
 	private static final int ROOT_CELL_SIZE = 20;
 	private static final int ROOT_PANEL_MARGIN = 4;
 	private static final int ROOT_PANEL_HEADER_HEIGHT = 26;
@@ -100,6 +101,7 @@ public class ForestScreen extends BoMScreen {
 	private int page;
 	private int rootListScroll;
 	private ForestViewport horizontalBounds = new ForestViewport();
+	private ForestViewport verticalBounds = new ForestViewport();
 	private int nodeHeight = 0;
 	private int lastMouseX, lastMouseY;
 	private double scrollAcc = 0;
@@ -249,7 +251,7 @@ public class ForestScreen extends BoMScreen {
 				EmiStackList.getIndex(a.ingredient.getEmiStacks().get(0)),
 				EmiStackList.getIndex(b.ingredient.getEmiStacks().get(0))
 			)).toList();
-			cy += 40;
+			cy += COST_ROW_SPACING;
 			int remainderX = 0;
 			for (FlatMaterialCost node : remainderCosts) {
 				if (node.getEffectiveAmount() <= 0) {
@@ -272,34 +274,43 @@ public class ForestScreen extends BoMScreen {
 			nodeHeight = 0;
 			playerInv = null;
 		}
-		updateHorizontalBounds();
+		updateContentBounds();
 		batcher.repopulate();
 		lastCalculatedTree = selectedTree;
 		lastCalculatedForestEmpty = forestEmpty;
 	}
 
-	private void updateHorizontalBounds() {
-		ForestViewport bounds = new ForestViewport();
+	private void updateContentBounds() {
+		ForestViewport horizontal = new ForestViewport();
+		ForestViewport vertical = new ForestViewport();
 		for (Node node : nodes) {
 			// Node width already includes normal or Alt quantity labels.
-			bounds.include(node.x - node.width / 2, node.x + node.width - node.width / 2 + 2);
+			horizontal.include(node.x - node.width / 2, node.x + node.width - node.width / 2 + 2);
+			vertical.include(node.y - 12, node.y + 20);
 		}
 		for (Cost cost : costs) {
 			// Costs and remainders share this list and the same centered coordinates.
 			// EMI renders text at x + 17; include the final shadow pixel too.
-			bounds.include(cost.x, cost.x + 18 + cost.getReservedAmountOverflow());
+			horizontal.include(cost.x, cost.x + 18 + cost.getReservedAmountOverflow());
+			vertical.include(cost.y - 2, cost.y + 20);
 		}
 		if (!nodes.isEmpty()) {
-			bounds.include(batches.x(), batches.x() + batches.width());
-			bounds.include(mode.x(), mode.x() + mode.width());
+			horizontal.include(batches.x(), batches.x() + batches.width());
+			horizontal.include(mode.x(), mode.x() + mode.width());
+			vertical.include(batches.y(), batches.y() + batches.height());
+			vertical.include(mode.y(), mode.y() + mode.height());
+			int labelY = nodeHeight * NODE_VERTICAL_SPACING * 2 - 16;
+			vertical.include(labelY, labelY + font.lineHeight + 1);
 			int labelWidth = font.width(EmiPort.translatable("emi.total_cost"));
-			bounds.include(-labelWidth / 2, labelWidth - labelWidth / 2 + 1);
+			horizontal.include(-labelWidth / 2, labelWidth - labelWidth / 2 + 1);
 			if (hasRemainders) {
 				labelWidth = font.width(EmiPort.translatable("emi.leftovers"));
-				bounds.include(-labelWidth / 2, labelWidth - labelWidth / 2 + 1);
+				vertical.include(labelY + COST_ROW_SPACING, labelY + COST_ROW_SPACING + font.lineHeight + 1);
+				horizontal.include(-labelWidth / 2, labelWidth - labelWidth / 2 + 1);
 			}
 		}
-		horizontalBounds = bounds;
+		horizontalBounds = horizontal;
+		verticalBounds = vertical;
 	}
 
 	private int rootsPerPage() {
@@ -396,13 +407,10 @@ public class ForestScreen extends BoMScreen {
 		lastMouseX = mouseX;
 		lastMouseY = mouseY;
 		float scale = getScale();
-		int scaledHeight = (int) (height / scale);
-		int contentHeight = nodeHeight * NODE_VERTICAL_SPACING + 80;
-		int topBound = scaledHeight * 1 / -2 + 20;
-		int bottomBound = contentHeight + scaledHeight / 2 - 20;
 		offX = horizontalBounds.clampOffset(offX, -contentCenterX() / scale,
 			(rootPanelLeft() - contentCenterX()) / scale);
-		offY = Mth.clamp(offY, -bottomBound, -topBound);
+		offY = verticalBounds.clampToViewport(offY, -contentCenterY() / scale,
+			(height - contentCenterY()) / scale);
 
 		boolean panelHovered = rootPanelContains(mouseX, mouseY);
 		int mx = panelHovered ? Integer.MIN_VALUE
@@ -421,7 +429,7 @@ public class ForestScreen extends BoMScreen {
 			int cy = nodeHeight * NODE_VERTICAL_SPACING * 2;
 			context.drawCenteredText(EmiPort.translatable("emi.total_cost"), 0, cy - 16);
 			if (hasRemainders) {
-				context.drawCenteredText(EmiPort.translatable("emi.leftovers"), 0, cy - 16 + 40);
+				context.drawCenteredText(EmiPort.translatable("emi.leftovers"), 0, cy - 16 + COST_ROW_SPACING);
 			}
 			for (Cost cost : costs) {
 				if (cost.isVisible()) cost.renderIcon(context);
