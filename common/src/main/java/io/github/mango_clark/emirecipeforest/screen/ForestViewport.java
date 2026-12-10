@@ -29,14 +29,6 @@ public final class ForestViewport {
         right = Math.max(right, elementRight);
     }
 
-    /** Allows each content edge to reach the corresponding edge of the viewport. */
-    public double clampToViewport(double offset, double start, double end) {
-        double margin = Math.min(8, (end - start) / 2);
-        double minimum = Math.min(0, end - margin - right);
-        double maximum = Math.max(0, start + margin - left);
-        return Math.max(minimum, Math.min(offset, maximum));
-    }
-
     /**
      * Allows panning to either content edge while retaining EMI's 100-unit inset.
      * Shrinks the inset for narrow viewports so the limits cannot invert.
@@ -46,7 +38,12 @@ public final class ForestViewport {
      * @return bounded translation
      */
     public double clampOffset(double offset, double viewportLeft, double viewportRight) {
-        double inset = Math.min(100, Math.max(0, viewportRight - viewportLeft) / 2);
+        return clampOffset(offset, viewportLeft, viewportRight, 100);
+    }
+
+    /** Allows either content edge to reach the viewport with the specified inset. */
+    public double clampOffset(double offset, double viewportLeft, double viewportRight, double preferredInset) {
+        double inset = Math.min(preferredInset, Math.max(0, viewportRight - viewportLeft) / 2);
         double minimum = Math.min(0, viewportLeft + inset - right);
         double maximum = Math.max(0, viewportRight - inset - left);
         return Math.max(minimum, Math.min(offset, maximum));
