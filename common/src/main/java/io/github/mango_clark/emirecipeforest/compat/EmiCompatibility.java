@@ -132,9 +132,9 @@ public final class EmiCompatibility {
             case "dev.emi.emi.widget.RecipeButtonWidget" -> {
                 requireProtectedField(targetClass, "recipe", "Ldev/emi/emi/api/recipe/EmiRecipe;", false, missing);
                 requireMethod(targetClass, runtimeMethod("render", INTERMEDIARY_RENDER), "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V", false, missing);
-                requireFieldAccesses(targetClass, runtimeMethod("render", INTERMEDIARY_RENDER), "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V",
-                        Opcodes.GETSTATIC, "dev/emi/emi/EmiRenderHelper", "BUTTONS",
-                        "Lnet/minecraft/resources/ResourceLocation;", 1, missing);
+                requireMethodInvocations(targetClass, runtimeMethod("render", INTERMEDIARY_RENDER), "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V",
+                        Opcodes.INVOKEVIRTUAL, "dev/emi/emi/runtime/EmiDrawContext", "drawTexture",
+                        "(Lnet/minecraft/resources/ResourceLocation;IIIIFFIIII)V", 1, missing);
             }
             case "dev.emi.emi.runtime.EmiReloadManager" -> {
                 requireMethod(targetClass, "clear", "()V", true, missing);
@@ -185,8 +185,8 @@ public final class EmiCompatibility {
                 requireMethod(targetClass, runtimeMethod("keyReleased", INTERMEDIARY_KEY_RELEASED), "(III)Z", false, missing);
                 requireNewInstructions(targetClass, "addJumpButtons", "()V",
                         "dev/emi/emi/screen/widget/config/ConfigJumpButton", 1, missing);
-                requireMethodInvocations(targetClass, "addJumpButtons", "()V", Opcodes.INVOKEVIRTUAL,
-                        "dev/emi/emi/screen/widget/config/ListWidget", "getLogicalHeight", "()I", 2, missing);
+                requireVariableStores(targetClass, "addJumpButtons", "()V", 3, 1, missing);
+                requireVariableStores(targetClass, "addJumpButtons", "()V", 4, 1, missing);
                 requireMethodInvocations(targetClass, runtimeMethod("init", INTERMEDIARY_INIT), "()V", Opcodes.INVOKEVIRTUAL,
                         "dev/emi/emi/screen/ConfigScreen", "addJumpButtons", "()V", 1, missing);
                 requireMethodInvocations(targetClass, runtimeMethod("init", INTERMEDIARY_INIT), "()V", Opcodes.INVOKESTATIC,
@@ -463,38 +463,6 @@ public final class EmiCompatibility {
                 + " exactly " + expectedCount + " ISTORE local " + variable + " instructions");
     }
 
-    private static void requireFieldAccesses(ClassNode owner, String methodName, String methodDescriptor,
-            int opcode, String targetOwner, String targetName, String targetDescriptor, int expectedCount,
-            List<String> missing) {
-        methodDescriptor = runtimeDescriptor(methodDescriptor);
-        targetDescriptor = runtimeDescriptor(targetDescriptor);
-        if (owner != null) {
-            for (MethodNode method : owner.methods) {
-                if (!method.name.equals(methodName) || !method.desc.equals(methodDescriptor)) {
-                    continue;
-                }
-                int count = 0;
-                for (var instruction : method.instructions) {
-                    if (instruction.getOpcode() == opcode && instruction instanceof FieldInsnNode access
-                            && access.owner.equals(targetOwner) && access.name.equals(targetName)
-                            && access.desc.equals(targetDescriptor)) {
-                        count++;
-                    }
-                }
-                if (count == expectedCount) {
-                    return;
-                }
-                missing.add(owner.name + '.' + methodName + methodDescriptor + " exactly " + expectedCount + ' '
-                        + targetOwner + '.' + targetName + ':' + targetDescriptor + " field accesses (found "
-                        + count + ')');
-                return;
-            }
-        }
-        missing.add((owner == null ? "<missing-class>" : owner.name) + '.' + methodName + methodDescriptor
-                + " exactly " + expectedCount + ' ' + targetOwner + '.' + targetName + ':' + targetDescriptor
-                + " field accesses");
-    }
-
     private static void requireReloadWorkerCompletion(ClassNode owner, List<String> missing) {
         if (owner != null) {
             for (MethodNode method : owner.methods) {
@@ -699,9 +667,9 @@ public final class EmiCompatibility {
                     missing);
             requireProtectedField(recipeButton, "recipe", "Ldev/emi/emi/api/recipe/EmiRecipe;", false, missing);
             requireMethod(recipeButton, runtimeMethod("render", INTERMEDIARY_RENDER), "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V", false, missing);
-            requireFieldAccesses(recipeButton, runtimeMethod("render", INTERMEDIARY_RENDER), "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V",
-                    Opcodes.GETSTATIC, "dev/emi/emi/EmiRenderHelper", "BUTTONS",
-                    "Lnet/minecraft/resources/ResourceLocation;", 1, missing);
+            requireMethodInvocations(recipeButton, runtimeMethod("render", INTERMEDIARY_RENDER), "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V",
+                    Opcodes.INVOKEVIRTUAL, "dev/emi/emi/runtime/EmiDrawContext", "drawTexture",
+                    "(Lnet/minecraft/resources/ResourceLocation;IIIIFFIIII)V", 1, missing);
             requireMethod(materialTree, "<init>", "(Ldev/emi/emi/api/recipe/EmiRecipe;)V", false, missing);
             requireField(materialTree, "goal", "Ldev/emi/emi/bom/MaterialNode;", false, missing);
             requireField(materialTree, "resolutions", "Ljava/util/Map;", false, missing);
@@ -738,8 +706,8 @@ public final class EmiCompatibility {
             requireMethod(configScreen, runtimeMethod("keyReleased", INTERMEDIARY_KEY_RELEASED), "(III)Z", false, missing);
             requireNewInstructions(configScreen, "addJumpButtons", "()V",
                     "dev/emi/emi/screen/widget/config/ConfigJumpButton", 1, missing);
-            requireMethodInvocations(configScreen, "addJumpButtons", "()V", Opcodes.INVOKEVIRTUAL,
-                    "dev/emi/emi/screen/widget/config/ListWidget", "getLogicalHeight", "()I", 2, missing);
+            requireVariableStores(configScreen, "addJumpButtons", "()V", 3, 1, missing);
+            requireVariableStores(configScreen, "addJumpButtons", "()V", 4, 1, missing);
             requireMethodInvocations(configScreen, runtimeMethod("init", INTERMEDIARY_INIT), "()V", Opcodes.INVOKEVIRTUAL,
                     "dev/emi/emi/screen/ConfigScreen", "addJumpButtons", "()V", 1, missing);
             requireMethodInvocations(configScreen, runtimeMethod("init", INTERMEDIARY_INIT), "()V", Opcodes.INVOKESTATIC,

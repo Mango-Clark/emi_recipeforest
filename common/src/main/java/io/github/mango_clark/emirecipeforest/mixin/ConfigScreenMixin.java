@@ -29,7 +29,6 @@ import org.spongepowered.asm.mixin.injection.Desc;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -99,10 +98,15 @@ public abstract class ConfigScreenMixin extends Screen {
         };
     }
 
-    @Redirect(method = "addJumpButtons", at = @At(value = "INVOKE",
-            target = "Ldev/emi/emi/screen/widget/config/ListWidget;getLogicalHeight()I"), require = 2)
-    private int recipeForest$reserveJumpButtonSpace(ListWidget list) {
-        return list.getLogicalHeight() - RecipeForestTextures.ICON_SIZE * 2;
+    // EMI 1.1.24 stores the available space and first button y in slots 3 and 4.
+    @ModifyVariable(method = "addJumpButtons", at = @At("STORE"), index = 3, require = 1, allow = 1)
+    private int recipeForest$reserveJumpButtonSpace(int space) {
+        return space - RecipeForestTextures.ICON_SIZE * 2;
+    }
+
+    @ModifyVariable(method = "addJumpButtons", at = @At("STORE"), index = 4, require = 1, allow = 1)
+    private int recipeForest$centerNativeJumpButtons(int y) {
+        return y - RecipeForestTextures.ICON_SIZE;
     }
 
     @Inject(method = "addJumpButtons", at = @At("RETURN"))

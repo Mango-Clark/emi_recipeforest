@@ -505,13 +505,13 @@ tasks.register('verifyEmiCompatibilityMatrix') {
                 throw new GradleException("EMI ${version}: ConfigScreen.addJumpButtons()V expected exactly one NEW "
                         + "ConfigJumpButton site, found ${newJumpButtonCount}")
             }
-            def logicalHeightCount = jumpStart < 0 ? 0 : configLines.subList(jumpStart, jumpEnd).count {
-                it.contains('invokevirtual')
-                        && it.contains('// Method dev/emi/emi/screen/widget/config/ListWidget.getLogicalHeight:()I')
-            }
-            if (logicalHeightCount != 2) {
-                throw new GradleException("EMI ${version}: ConfigScreen.addJumpButtons()V expected exactly two "
-                        + "ListWidget.getLogicalHeight()I calls, found ${logicalHeightCount}")
+            ['istore_3', 'istore +4'].each { store ->
+                def count = jumpStart < 0 ? 0 : configLines.subList(jumpStart, jumpEnd).count {
+                    it.trim() ==~ /\d+:\s+${store}/
+                }
+                if (count != 1) {
+                    throw new GradleException("EMI ${version}: ConfigScreen.addJumpButtons()V expected one ${store}, found ${count}")
+                }
             }
             def initStart = configLines.findIndexOf { it.trim() == 'protected void init();' }
             def initEnd = initStart < 0 ? -1 : ((initStart + 1)..<configLines.size()).find {
@@ -557,11 +557,12 @@ tasks.register('verifyEmiCompatibilityMatrix') {
             }
             def recipeButtonLines = recipeButtonBytecode.toString('UTF-8').readLines()
             def buttonTextureCount = recipeButtonLines.count {
-                it.contains('getstatic') && it.contains('// Field dev/emi/emi/EmiRenderHelper.BUTTONS:')
+                it.contains('invokevirtual') && it.contains('// Method dev/emi/emi/runtime/EmiDrawContext.drawTexture:')
+                        && it.contains('(Lnet/minecraft/resources/ResourceLocation;IIIIFFIIII)V')
             }
             if (buttonTextureCount != 1) {
                 throw new GradleException("EMI ${version}: RecipeButtonWidget expected exactly one native "
-                        + "EmiRenderHelper.BUTTONS read, found ${buttonTextureCount}")
+                        + "EmiDrawContext.drawTexture call, found ${buttonTextureCount}")
             }
             logger.lifecycle("Verified EMI ${version}")
         }
