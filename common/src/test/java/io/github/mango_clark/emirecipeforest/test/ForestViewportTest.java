@@ -70,24 +70,25 @@ class ForestViewportTest {
         assertEquals(100, newLayout.clampOffset(10_000, -200, 200));
         assertEquals(0, newLayout.clampOffset(0, -20, 20));
     }
+
     @Test
     void verticalPanKeepsLastCostAndRemainderRowsReachable() {
         for (double scale : new double[] {0.5, 1, 2}) {
             double edge = 90 / scale;
             ForestViewport deepForest = new ForestViewport();
             deepForest.include(-12, 540);
-            double costOffset = deepForest.clampToViewport(-1000, -edge, edge);
-            assertEquals(edge - 8, 540 + costOffset);
+            double costOffset = deepForest.clampOffset(-1000, -edge, edge, 20);
+            assertEquals(20 - edge, 540 + costOffset);
             deepForest.include(544, 580);
-            double remainderOffset = deepForest.clampToViewport(-1000, -edge, edge);
+            double remainderOffset = deepForest.clampOffset(-1000, -edge, edge, 20);
             assertEquals(costOffset - 40, remainderOffset);
             assertTrue(ForestViewport.visible(-8, 560, 8, 580, 90, 90, 0, remainderOffset, scale, 180, 180));
-            assertEquals(0, deepForest.clampToViewport(1000, -edge, edge));
+            assertEquals(edge - 8, deepForest.clampOffset(1000, -edge, edge, 20));
         }
         ForestViewport foldedForest = new ForestViewport();
         foldedForest.include(-12, 60);
-        assertEquals(0, foldedForest.clampToViewport(-1000, -90, 90));
-        assertEquals(-23, foldedForest.clampToViewport(-1000, -45, 45));
+        assertEquals(-60, foldedForest.clampOffset(-60, -90, 90, 20));
+        assertEquals(-130, foldedForest.clampOffset(-1000, -90, 90, 20));
+        assertEquals(-85, foldedForest.clampOffset(-1000, -45, 45, 20));
     }
-
 }

@@ -413,8 +413,8 @@ public class ForestScreen extends BoMScreen {
 		float scale = getScale();
 		offX = horizontalBounds.clampOffset(offX, -contentCenterX() / scale,
 			(rootPanelLeft() - contentCenterX()) / scale);
-		offY = verticalBounds.clampToViewport(offY, -contentCenterY() / scale,
-			(height - contentCenterY()) / scale);
+		offY = verticalBounds.clampOffset(offY, -contentCenterY() / scale,
+			(height - contentCenterY()) / scale, 20);
 
 		boolean panelHovered = rootPanelContains(mouseX, mouseY);
 		int mx = panelHovered ? Integer.MIN_VALUE
