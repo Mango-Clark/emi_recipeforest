@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -826,15 +827,15 @@ class ForestBehaviorTest {
         invoke(treeJson, "add", types(String.class, runtime.type("com.google.gson.JsonElement")), "roots", roots);
 
         Class<?> bookmark = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks$TreeBookmark");
-        Method fromJson = bookmark.getDeclaredMethod("fromJson", jsonObject);
+        Method fromJson = bookmark.getDeclaredMethod("fromJson", jsonObject, boolean.class);
         fromJson.setAccessible(true);
-        Object restored = fromJson.invoke(null, treeJson);
+        Object restored = fromJson.invoke(null, treeJson, false);
         assertEquals("Saved forest", call(bookmark, restored, "name", types()));
         assertEquals(1, ((List<?>) field(restored, "roots")).size());
         Method toJson = bookmark.getDeclaredMethod("toJson");
         toJson.setAccessible(true);
         Object serialized = toJson.invoke(restored);
-        Object roundTripped = fromJson.invoke(null, serialized);
+        Object roundTripped = fromJson.invoke(null, serialized, false);
         assertEquals("Saved forest", call(bookmark, roundTripped, "name", types()));
         assertEquals(1, ((List<?>) field(roundTripped, "roots")).size());
 
@@ -938,6 +939,57 @@ class ForestBehaviorTest {
         call(bookmarks, "setRootGridSize", types(int.class, int.class), 6, 4);
 
         assertEquals(original, Files.readString(config));
+    }
+
+    @Test
+    void modernForestSerializerRecoversValidRootsAndPreservesDamagedOnes() throws Exception {
+        Class<?> bookmarks = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks");
+        Class<?> registryType = runtime.type("dev.emi.emi.api.EmiInitRegistry");
+        Class<?> bookmarkType = runtime.type(bookmarks.getName() + "$TreeBookmark");
+        Object[] serializer = {null};
+        Object registry = Proxy.newProxyInstance(registryType.getClassLoader(), new Class<?>[] {registryType},
+                (proxy, method, args) -> {
+                    if (args[0] == bookmarkType) serializer[0] = args[1];
+                    return null;
+                });
+        call(bookmarks, "registerSerializers", new Class<?>[] {registryType}, registry);
+        Class<?> serializerType = serializer[0].getClass();
+        Method deserialize = serializerType.getMethod("deserialize", runtime.type("com.google.gson.JsonElement"));
+        Method serialize = serializerType.getMethod("serialize", bookmarkType);
+        deserialize.setAccessible(true);
+        serialize.setAccessible(true);
+
+        Object recipe = runtime.recipe("test:valid-root", runtime.stack("valid-output", 1), List.of());
+        registerRecipe(recipe);
+        Object valid = jsonObject();
+        addProperty(valid, "recipe", "test:valid-root");
+        Object damaged = jsonObject();
+        addProperty(damaged, "recipe", "test:damaged-root");
+        addProperty(damaged, "foldKeys", "broken");
+
+        for (boolean partlyValid : List.of(true, false)) {
+            Object roots = jsonArray();
+            jsonArrayAdd(roots, damaged);
+            if (partlyValid) jsonArrayAdd(roots, valid);
+            Object card = jsonObject();
+            addProperty(card, "type", "emi_recipeforest:forest");
+            addProperty(card, "id", "forest-id");
+            addProperty(card, "selected", 1);
+            jsonAdd(card, "roots", roots);
+
+            Object loaded = deserialize.invoke(serializer[0], card);
+            Object saved = serialize.invoke(serializer[0], loaded);
+            assertNotSame(card, saved);
+            assertEquals("forest-id", invoke(invoke(saved, "get", types(String.class), "id"),
+                    "getAsString", types()));
+            assertEquals(roots.toString(), invoke(saved, "getAsJsonArray", types(String.class), "roots").toString());
+            Object restarted = deserialize.invoke(serializer[0], saved);
+            assertEquals(partlyValid, invoke(restarted, "apply", types()));
+            if (partlyValid) {
+                assertEquals(1, call(manager, "size", types()));
+                assertSame(recipe, field(field(call(manager, "getSelectedTree", types()), "goal"), "recipe"));
+            }
+        }
     }
 
     @Test
@@ -1284,9 +1336,9 @@ class ForestBehaviorTest {
         addProperty(json, "crafting", true);
         jsonAdd(json, "roots", roots);
         Class<?> bookmark = runtime.type("io.github.mango_clark.emirecipeforest.bookmark.ForestBookmarks$TreeBookmark");
-        Method fromJson = bookmark.getDeclaredMethod("fromJson", runtime.type("com.google.gson.JsonObject"));
+        Method fromJson = bookmark.getDeclaredMethod("fromJson", runtime.type("com.google.gson.JsonObject"), boolean.class);
         fromJson.setAccessible(true);
-        Object saved = fromJson.invoke(null, json);
+        Object saved = fromJson.invoke(null, json, false);
         assertFalse((boolean) call(bookmark, saved, "apply", types()));
         assertSame(live, call(manager, "getSelectedTree", types()));
         assertEquals(1, call(manager, "size", types()));

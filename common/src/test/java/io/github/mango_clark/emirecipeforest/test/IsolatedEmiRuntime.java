@@ -166,11 +166,11 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 """),
             Map.entry("com.google.gson.JsonArray", """
                 package com.google.gson;
-                public final class JsonArray extends JsonElement implements Iterable<JsonElement> { private final java.util.List<JsonElement> values=new java.util.ArrayList<>(); public void add(JsonElement value){values.add(value);} public void add(String value){add(new JsonPrimitive(value));} public int size(){return values.size();} public JsonElement get(int i){return values.get(i);} public java.util.Iterator<JsonElement> iterator(){return values.iterator();} public String toString(){return values.toString();} }
+                public final class JsonArray extends JsonElement implements Iterable<JsonElement> { private final java.util.List<JsonElement> values=new java.util.ArrayList<>(); public JsonArray deepCopy(){var copy=new JsonArray();for(var entry:values)copy.add(entry.deepCopy());return copy;} public void add(JsonElement value){values.add(value);} public void add(String value){add(new JsonPrimitive(value));} public int size(){return values.size();} public JsonElement get(int i){return values.get(i);} public java.util.Iterator<JsonElement> iterator(){return values.iterator();} public String toString(){return values.toString();} }
                 """),
             Map.entry("com.google.gson.JsonObject", """
                 package com.google.gson;
-                public final class JsonObject extends JsonElement { private final java.util.Map<String,JsonElement> values=new java.util.LinkedHashMap<>(); public void add(String key,JsonElement value){values.put(key,value);} public void addProperty(String key,String value){add(key,new JsonPrimitive(value));} public void addProperty(String key,Number value){add(key,new JsonPrimitive(value));} public void addProperty(String key,Boolean value){add(key,new JsonPrimitive(value));} public boolean has(String key){return values.containsKey(key);} public JsonElement get(String key){return values.get(key);} public JsonObject getAsJsonObject(String key){return (JsonObject)get(key);} public JsonArray getAsJsonArray(String key){return (JsonArray)get(key);} public java.util.Set<String> keySet(){return values.keySet();} public String toString(){return values.toString();} }
+                public final class JsonObject extends JsonElement { private final java.util.Map<String,JsonElement> values=new java.util.LinkedHashMap<>(); public JsonObject deepCopy(){var copy=new JsonObject();values.forEach((key,value)->copy.add(key,value.deepCopy()));return copy;} public void add(String key,JsonElement value){values.put(key,value);} public void addProperty(String key,String value){add(key,new JsonPrimitive(value));} public void addProperty(String key,Number value){add(key,new JsonPrimitive(value));} public void addProperty(String key,Boolean value){add(key,new JsonPrimitive(value));} public boolean has(String key){return values.containsKey(key);} public JsonElement get(String key){return values.get(key);} public JsonObject getAsJsonObject(String key){return (JsonObject)get(key);} public JsonArray getAsJsonArray(String key){return (JsonArray)get(key);} public java.util.Set<String> keySet(){return values.keySet();} public String toString(){return values.toString();} }
                 """),
             Map.entry("com.google.gson.Gson", """
                 package com.google.gson;
@@ -516,7 +516,7 @@ final class IsolatedEmiRuntime implements AutoCloseable {
                 }
                 """),
             Map.entry("org.slf4j.Logger", """
-                package org.slf4j; public interface Logger { default void warn(String message,Object arg){} default void warn(String message,Throwable error){} default void error(String message,Object first,Object second){} default void error(String message,Throwable error){} }
+                package org.slf4j; public interface Logger { default void warn(String message,Object arg){} default void warn(String message,Object... args){} default void warn(String message,Throwable error){} default void error(String message,Object first,Object second){} default void error(String message,Throwable error){} }
                 """),
             Map.entry("io.github.mango_clark.emirecipeforest.Constants", """
                 package io.github.mango_clark.emirecipeforest; public final class Constants { public static final org.slf4j.Logger LOG=new org.slf4j.Logger(){}; }

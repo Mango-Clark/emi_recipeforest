@@ -649,7 +649,7 @@ public final class ForestBookmarks {
             public String getType() { return "emi_recipeforest:forest"; }
             public EmiIngredient deserialize(JsonElement element) {
                 JsonObject object = element.getAsJsonObject();
-                TreeBookmark item = TreeBookmark.fromJson(object);
+                TreeBookmark item = TreeBookmark.fromJson(object, true);
                 item.id = object.get("id").getAsString();
                 return item;
             }
@@ -806,7 +806,7 @@ public final class ForestBookmarks {
 
     private static void loadTree(JsonObject object) {
         try {
-            TreeBookmark bookmark = TreeBookmark.fromJson(object);
+            TreeBookmark bookmark = TreeBookmark.fromJson(object, false);
             if (!bookmark.roots.isEmpty()) {
                 CARDS.add(bookmark);
             }
@@ -1129,12 +1129,15 @@ public final class ForestBookmarks {
         private final int selectedIndex;
         private final boolean craftingMode;
         private final List<RootSnapshot> roots;
+        private final JsonObject recoveryData;
 
-        private TreeBookmark(String name, int selectedIndex, boolean craftingMode, List<RootSnapshot> roots) {
+        private TreeBookmark(String name, int selectedIndex, boolean craftingMode, List<RootSnapshot> roots,
+                JsonObject recoveryData) {
             this.name = name;
             this.selectedIndex = selectedIndex;
             this.craftingMode = craftingMode;
             this.roots = List.copyOf(roots);
+            this.recoveryData = recoveryData;
         }
 
         /** @return current bookmark name */
@@ -1193,10 +1196,10 @@ public final class ForestBookmarks {
                     roots.add(snapshot);
                 }
             }
-            return new TreeBookmark(name, capturedSelection, ForestManager.isCraftingMode(), roots);
+            return new TreeBookmark(name, capturedSelection, ForestManager.isCraftingMode(), roots, null);
         }
 
-        private static TreeBookmark fromJson(JsonObject object) {
+        private static TreeBookmark fromJson(JsonObject object, boolean recoverMalformedRoots) {
             String name = object.has("name") ? normalizeName(object.get("name").getAsString()) : "Recipe Forest";
             List<RootSnapshot> roots = new ArrayList<>();
             JsonArray savedRoots = array(object, "roots");
@@ -1204,7 +1207,10 @@ public final class ForestBookmarks {
             int loadedSelection = selected;
             for (int i = 0; i < savedRoots.size(); i++) {
                 JsonElement element = savedRoots.get(i);
-                if (element.isJsonObject()) {
+                if (!element.isJsonObject()) {
+                    continue;
+                }
+                try {
                     RootSnapshot snapshot = RootSnapshot.fromJson(element.getAsJsonObject());
                     if (snapshot != null) {
                         if (i == selected) {
@@ -1212,13 +1218,27 @@ public final class ForestBookmarks {
                         }
                         roots.add(snapshot);
                     }
+                } catch (RuntimeException exception) {
+                    if (!recoverMalformedRoots) {
+                        throw exception;
+                    }
+                    Constants.LOG.warn("Could not read root {} of RecipeForest bookmark '{}'", i, name, exception);
                 }
             }
+            boolean malformedRoots = roots.size() != savedRoots.size()
+                || (object.has("roots") && !object.get("roots").isJsonArray());
+            JsonObject recoveryData = recoverMalformedRoots && malformedRoots ? object.deepCopy() : null;
             return new TreeBookmark(name, loadedSelection,
-                object.has("crafting") && object.get("crafting").getAsBoolean(), roots);
+                object.has("crafting") && object.get("crafting").getAsBoolean(), roots, recoveryData);
         }
 
         private JsonObject toJson() {
+            // Keep the original root order and selection so damaged entries remain repairable.
+            if (recoveryData != null) {
+                JsonObject object = recoveryData.deepCopy();
+                object.addProperty("name", name);
+                return object;
+            }
             JsonObject object = new JsonObject();
             object.addProperty("name", name);
             object.addProperty("selected", selectedIndex);
