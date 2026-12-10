@@ -1,6 +1,6 @@
 package io.github.mango_clark.emirecipeforest.screen;
 
-/** Horizontal extents in the forest's unscaled, centered render coordinates. */
+/** Extents along one axis in the forest's unscaled, centered render coordinates. */
 public final class ForestViewport {
     private double left;
     private double right;
@@ -21,12 +21,20 @@ public final class ForestViewport {
 
     /**
      * Includes an element's actual render range, after layout offsets.
-     * @param elementLeft left edge in forest coordinates
-     * @param elementRight right edge in forest coordinates
+     * @param elementLeft lower coordinate in forest space
+     * @param elementRight upper coordinate in forest space
      */
     public void include(double elementLeft, double elementRight) {
         left = Math.min(left, elementLeft);
         right = Math.max(right, elementRight);
+    }
+
+    /** Allows each content edge to reach the corresponding edge of the viewport. */
+    public double clampToViewport(double offset, double start, double end) {
+        double margin = Math.min(8, (end - start) / 2);
+        double minimum = Math.min(0, end - margin - right);
+        double maximum = Math.max(0, start + margin - left);
+        return Math.max(minimum, Math.min(offset, maximum));
     }
 
     /**
