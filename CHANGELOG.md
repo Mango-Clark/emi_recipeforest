@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Recognize the bundled resource pack as compatible with Minecraft 1.20.1.
+
 - Opening the forest screen works with EMI 1.1.13 on Minecraft 1.20.1.
 
 - Reusing a catalyst across forest roots no longer duplicates its returned quantity.
