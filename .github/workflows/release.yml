@@ -8,6 +8,14 @@ on:
         required: true
         default: 0.1.0
         type: string
+      publish_mode:
+        description: Stage privately or publish an approved release
+        required: true
+        default: staging
+        type: choice
+        options:
+          - staging
+          - public
 
 permissions:
   contents: read
@@ -144,12 +152,14 @@ jobs:
           name: release-${{ matrix.minecraft }}
           path: dist/*.jar
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 30
+          overwrite: true
 
   release:
-    name: Create tag and GitHub Release
+    name: Register release and publish GitHub Release
     needs: [prepare, build]
     runs-on: ubuntu-latest
+    environment: release-${{ inputs.publish_mode }}
     permissions:
       contents: write
     env:
@@ -222,7 +232,27 @@ jobs:
       - name: Check GitHub CLI
         run: gh --version
 
+      - name: Verify any existing public version tag
+        if: inputs.publish_mode == 'public'
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$RELEASE_VERSION"
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            test "$(git rev-list -n 1 "$tag")" = "$PRIMARY_SHA"
+          fi
+
+      - name: Register on Modrinth and CurseForge
+        env:
+          PUBLISH_MODE: ${{ inputs.publish_mode }}
+          MODRINTH_PROJECT_ID: ${{ vars.MODRINTH_PROJECT_ID }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+        run: python3 .github/scripts/publish-release.py
+
       - name: Create tag
+        if: inputs.publish_mode == 'public'
         shell: bash
         run: |
           set -euo pipefail
@@ -241,62 +271,20 @@ jobs:
             git push origin "$tag"
           fi
 
-      - name: Create GitHub Release
+      - name: Publish GitHub Release
+        if: inputs.publish_mode == 'public'
         shell: bash
         run: |
           set -euo pipefail
           tag="v$RELEASE_VERSION"
-
-          verify_release_assets() {
-            local release_id local_manifest remote_manifest file name size digest
-            release_id="$(gh release view "$tag" --json databaseId --jq .databaseId)"
-            local_manifest="$(mktemp)"
-            remote_manifest="$(mktemp)"
-
-            for file in dist/*.jar; do
-              name="$(basename "$file")"
-              size="$(stat -c %s "$file")"
-              digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
-              printf '%s\t%s\t%s\n' "$name" "$size" "$digest"
-            done | sort > "$local_manifest"
-
-            gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" \
-              --jq '.assets[] | [.name, (.size | tostring), .digest] | @tsv' \
-              | sort > "$remote_manifest"
-
-            if ! cmp -s "$local_manifest" "$remote_manifest"; then
-              echo "GitHub Release $tag assets do not match the build output" >&2
-              diff -u "$local_manifest" "$remote_manifest" >&2 || true
-              return 1
-            fi
-          }
-
-          if gh release view "$tag" --json isDraft >/dev/null 2>&1; then
-            is_draft="$(gh release view "$tag" --json isDraft --jq .isDraft)"
-            if [[ "$is_draft" != "true" ]]; then
-              if verify_release_assets; then
-                echo "GitHub Release $tag is already complete"
-                exit 0
-              fi
-              echo "Published GitHub Release $tag cannot be changed safely" >&2
-              exit 1
-            fi
-          else
-            gh release create "$tag" \
-              --draft \
-              --verify-tag \
-              --title "$tag" \
-              --notes-file release-notes.md
+          is_draft="$(gh release view "$tag" --json isDraft --jq .isDraft)"
+          if [[ "$is_draft" == "true" ]]; then
+            gh release edit "$tag" --draft=false --title "$tag"
           fi
-
-          gh release upload "$tag" dist/*.jar --clobber
-          verify_release_assets
-          gh release edit "$tag" \
-            --draft=false \
-            --title "$tag" \
-            --notes-file release-notes.md
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = "false"
 
       - name: Update latest Minecraft tags
+        if: inputs.publish_mode == 'public'
         shell: bash
         run: |
           set -euo pipefail

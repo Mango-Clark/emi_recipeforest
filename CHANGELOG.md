@@ -35,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Publish verified release builds for both Minecraft versions to Modrinth and CurseForge.
+
 - Download manually published test builds for Minecraft 1.21.1 and 1.20.1 from GitHub Releases.
 
 ### Fixed
