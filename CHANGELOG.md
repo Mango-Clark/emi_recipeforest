@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Verify the published JUnit BOM metadata variants used by both build classpaths.
+
 - Keep separate recipe inputs when the same ingredient has different consumption chances.
 
 - Refresh crafting progress and recipe suggestions when the inventory changes with the forest open.
