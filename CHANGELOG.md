@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Verify the exact tool and library JARs NeoForm uses to prepare Minecraft 1.20.1 and Forge.
+
 - Verify the exact MCP mapping archive used to build for Forge.
 
 - Use a patched checkout action in release and Snapshot workflows.
