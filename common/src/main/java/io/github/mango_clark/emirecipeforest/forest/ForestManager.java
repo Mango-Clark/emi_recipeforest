@@ -557,7 +557,7 @@ public final class ForestManager {
     }
 
     /**
-     * Captures the selected tree and scope before opening EMI's resolution picker.
+     * Captures the selected tree and scope for EMI's resolution picker.
      *
      * @param ingredient ingredient expected from the picker
      * @param scope roots that should receive a successful selection
