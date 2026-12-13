@@ -1,3 +1,6 @@
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
 plugins {
     id 'multiloader-common'
     id 'net.neoforged.moddev'
@@ -25,6 +28,7 @@ dependencies {
     annotationProcessor group: 'io.github.llamalad7', name: 'mixinextras-common', version: '0.3.5'
     testImplementation platform('org.junit:junit-bom:5.10.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testImplementation 'org.ow2.asm:asm-tree:9.7'
     // Match Minecraft 1.21.1's fastutil for the isolated EMI favorite-counter tests.
     testRuntimeOnly 'it.unimi.dsi:fastutil:8.5.12'
@@ -293,7 +297,13 @@ def emiCompatibilityContracts = [
         ]
 ]
 
+interface EmiCompatibilityServices {
+    @Inject
+    ExecOperations getExecOperations()
+}
+
 tasks.register('verifyEmiCompatibilityMatrix') {
+    def execOperations = objects.newInstance(EmiCompatibilityServices).execOperations
     group = 'verification'
     description = 'Resolves EMI 1.1.24 and verifies RecipeForest JVM contracts.'
 
@@ -333,7 +343,7 @@ tasks.register('verifyEmiCompatibilityMatrix') {
 
             contracts.each { owner, members ->
                 def output = new ByteArrayOutputStream()
-                def result = project.exec {
+                def result = execOperations.exec {
                     commandLine javap.absolutePath, '-classpath', jar.absolutePath, '-p', '-s', owner
                     standardOutput = output
                     errorOutput = output
@@ -382,7 +392,7 @@ tasks.register('verifyEmiCompatibilityMatrix') {
                 }
             }
             def reloadWorkerBytecode = new ByteArrayOutputStream()
-            def reloadWorkerResult = project.exec {
+            def reloadWorkerResult = execOperations.exec {
                 commandLine javap.absolutePath, '-classpath', jar.absolutePath, '-p', '-c', '-s',
                         'dev.emi.emi.runtime.EmiReloadManager$ReloadWorker'
                 standardOutput = reloadWorkerBytecode
@@ -414,7 +424,7 @@ tasks.register('verifyEmiCompatibilityMatrix') {
                         + "after clearing EmiReloadManager.thread")
             }
             def screenManagerBytecode = new ByteArrayOutputStream()
-            def screenManagerResult = project.exec {
+            def screenManagerResult = execOperations.exec {
                 commandLine javap.absolutePath, '-classpath', jar.absolutePath, '-p', '-c', '-s',
                         'dev.emi.emi.screen.EmiScreenManager'
                 standardOutput = screenManagerBytecode
@@ -444,7 +454,7 @@ tasks.register('verifyEmiCompatibilityMatrix') {
                         + "exactly one EmiApi.viewRecipeTree()V call, found ${viewTreeCallCount}")
             }
             def recipeScreenBytecode = new ByteArrayOutputStream()
-            def recipeScreenResult = project.exec {
+            def recipeScreenResult = execOperations.exec {
                 commandLine javap.absolutePath, '-classpath', jar.absolutePath, '-p', '-c', '-s',
                         'dev.emi.emi.screen.RecipeScreen'
                 standardOutput = recipeScreenBytecode
@@ -476,7 +486,7 @@ tasks.register('verifyEmiCompatibilityMatrix') {
                         + "EmiScreenManager.recipeInteraction call, found ${recipeInteractionCount}")
             }
             def configBytecode = new ByteArrayOutputStream()
-            def configResult = project.exec {
+            def configResult = execOperations.exec {
                 commandLine javap.absolutePath, '-classpath', jar.absolutePath, '-p', '-c', '-s',
                         'dev.emi.emi.screen.ConfigScreen'
                 standardOutput = configBytecode
@@ -542,7 +552,7 @@ tasks.register('verifyEmiCompatibilityMatrix') {
                         + "ISTORE local 3 seed, found ${changesSeedCount}")
             }
             def recipeButtonBytecode = new ByteArrayOutputStream()
-            def recipeButtonResult = project.exec {
+            def recipeButtonResult = execOperations.exec {
                 commandLine javap.absolutePath, '-classpath', jar.absolutePath, '-p', '-c', '-s',
                         'dev.emi.emi.widget.RecipeButtonWidget'
                 standardOutput = recipeButtonBytecode
