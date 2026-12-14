@@ -8,6 +8,7 @@
   - `1.20`: Minecraft 1.20.1, Java 17, Fabric and Forge.
 - Update English and Korean game text together through Minecraft/EMI localization. See [the locale contract](i18n-mason.toml) for catalog paths.
 - Record notable user-facing changes in [CHANGELOG.md](CHANGELOG.md). Version bumps, releases, and pushes require an explicit request.
+- Tag public releases as `v<rfver>/<mcver>` (for example, `v0.1.0/1.21.1`), with a separate tag for each Minecraft version built for that RecipeForest release. Tag snapshots as `snapshot-<mcver>`; update that tag to the latest snapshot commit for its Minecraft version. Current supported Minecraft versions are 1.21.1 and 1.20.1, so the snapshot tags are `snapshot-1.21.1` and `snapshot-1.20.1`. When adding or dropping a supported Minecraft version, create or retire its snapshot tag and update this list. Release and snapshot workflows must resolve stable tags using the same version pair.
 - Never generate skill specs, plans, or other artifacts under `docs/superpowers/`, even if a skill suggests that path. Use the workspace-level `../TODO/` when a temporary file is needed.
 - Verify code changes with relevant Gradle tests and builds. Verify affected runtime behavior through RecipeForest Headless. Do not treat build or smoke-test success as proof of functional correctness.
 
