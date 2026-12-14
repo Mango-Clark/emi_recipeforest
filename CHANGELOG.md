@@ -39,6 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Show recipe tree icons when panning to areas outside the initial view.
 
+- Root sidebar tooltips show the assigned Recipe Forest shortcut when one is set.
+
 - Verify the published JUnit BOM metadata variants used by both build classpaths.
 
 - Refresh crafting progress and recipe suggestions when the inventory changes with the forest open.

@@ -14,7 +14,9 @@ import dev.emi.emi.config.SidebarType;
 import dev.emi.emi.runtime.EmiFavorite;
 import dev.emi.emi.screen.tooltip.EmiTooltip;
 import io.github.mango_clark.emirecipeforest.forest.ForestManager;
+import io.github.mango_clark.emirecipeforest.input.ForestBind;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.network.chat.Component;
 
 /** Supplies live roots to EMI's sidebar. */
 public final class ForestSidebar {
@@ -98,7 +100,13 @@ public final class ForestSidebar {
         @Override
         public List<ClientTooltipComponent> getTooltip() {
             List<ClientTooltipComponent> tooltip = new ArrayList<>(super.getTooltip());
-            tooltip.addAll(EmiTooltip.splitTranslate("tooltip.emi_recipeforest.root.controls"));
+            tooltip.addAll(EmiTooltip.splitTranslate("tooltip.emi_recipeforest.root.select"));
+            ForestBind bind = ForestBind.INSTANCE;
+            Component remove = bind.isBound()
+                    ? Component.translatable("tooltip.emi_recipeforest.root.remove_bound", bind.getBindText())
+                    : Component.translatable("tooltip.emi_recipeforest.root.remove");
+            tooltip.add(ClientTooltipComponent.create(remove.getVisualOrderText()));
+            tooltip.addAll(EmiTooltip.splitTranslate("tooltip.emi_recipeforest.root.reorder"));
             return tooltip;
         }
     }
