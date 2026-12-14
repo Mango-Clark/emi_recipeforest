@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Use local artifact actions with updated bundled HTTP and XML dependencies in release and Snapshot workflows.
 
-- Use the local Java setup action with an updated XML parser in release and Snapshot workflows.
+- Use the local Java setup action with updated HTTP, XML, and cache pattern dependencies in release and Snapshot workflows.
 
 - Update build-time Guava to address an unsafe deserialization advisory.
 

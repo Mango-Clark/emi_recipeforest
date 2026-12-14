@@ -9,7 +9,7 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "build": "node scripts/patch-is-unsafe.mjs && ncc build -o dist/setup src/setup-java.ts && ncc build -o dist/cleanup src/cleanup-java.ts",
+    "build": "node scripts/patch-is-unsafe.mjs && node scripts/patch-glob.mjs && ncc build -o dist/setup src/setup-java.ts && ncc build -o dist/cleanup src/cleanup-java.ts",
     "format": "prettier --no-error-on-unmatched-pattern --write \"**/*.{ts,yml,yaml}\"",
     "format-check": "prettier --no-error-on-unmatched-pattern --check \"**/*.{ts,yml,yaml}\"",
     "lint": "eslint \"**/*.ts\"",
@@ -20,7 +20,8 @@
     "prepare": "husky install",
     "prerelease": "npm run-script build",
     "release": "git add -f dist/setup/*.js dist/setup/package.json dist/cleanup/*.js",
-    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand --coverage"
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand --coverage",
+    "pretest": "node scripts/patch-glob.mjs"
   },
   "lint-staged": {
     "*.ts": [
@@ -81,7 +82,9 @@
     "@actions/cache": {
       "@actions/glob": "0.7.0"
     },
-    "glob": "^11.1.0",
-    "test-exclude": "^7.0.2"
+    "glob": "15.0.3",
+    "test-exclude": "^7.0.2",
+    "undici": "6.29.2",
+    "minimatch@10": "11.0.13"
   }
 }
