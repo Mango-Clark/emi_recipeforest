@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Update the Gradle Wrapper to 8.14.9 for plugin accessor and repository filter security fixes.
+
 - Update NeoForm’s DiffPatch build tool to replace its bundled Commons Compress 1.18.
 
 - Use a patched checkout action in release and Snapshot workflows.
