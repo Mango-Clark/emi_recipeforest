@@ -8,6 +8,9 @@
   - `1.20`: Minecraft 1.20.1, Java 17, Fabric and Forge.
 - Update English and Korean game text together through Minecraft/EMI localization. See [the locale contract](i18n-mason.toml) for catalog paths.
 - Record notable user-facing changes in [CHANGELOG.md](CHANGELOG.md). Version bumps, releases, and pushes require an explicit request.
+- Publish one stable GitHub Release per mod version on the fixed tag `v<rfver>` at the primary source commit. Name it `v<rfver> (<mcver>, ...)`, listing Minecraft versions in ascending order. Add fixed source tags `v<rfver>+<mcver>` for every built version and preserve them when support ends.
+- After publication, move `latest-<mcver>` to the newest stable release source for each supported version. Use `snapshot-<mcver>` for each moving GitHub pre-release tag. The current snapshot tags are `snapshot-1.21.1` and `snapshot-1.20.1`. Read `minecraft_version` from the pinned source commit for all tag names and JARs.
+- For local pushes that require an SSH passphrase, give the user the exact refspecs and wait for them to run the push and enter the passphrase in their terminal. Verify the remote refs before continuing.
 - Never generate skill specs, plans, or other artifacts under `docs/superpowers/`, even if a skill suggests that path. Use the workspace-level `../TODO/` when a temporary file is needed.
 - Verify code changes with relevant Gradle tests and builds. Verify affected runtime behavior through RecipeForest Headless. Do not treat build or smoke-test success as proof of functional correctness.
 

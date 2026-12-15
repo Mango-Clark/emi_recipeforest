@@ -1,4 +1,4 @@
-"""Register the four GitHub-verified release assets on both mod platforms."""
+"""Register the GitHub-verified release assets on both mod platforms."""
 
 import hashlib
 import json
@@ -15,8 +15,6 @@ MODRINTH = "https://api.modrinth.com/v2"
 CURSEFORGE = "https://minecraft.curseforge.com/api"
 EMI_MODRINTH = "fRiHVvU7"
 FABRIC_API_MODRINTH = "P7dR8mSH"
-ASSETS = (("1.21.1", "fabric"), ("1.21.1", "neoforge"),
-          ("1.20.1", "fabric"), ("1.20.1", "forge"))
 CHECKPOINT = "\n<!-- RecipeForest publishing state\n"
 
 
@@ -84,18 +82,19 @@ def receipt_id(platform, value):
     return str(value)
 
 
-def dependency_versions():
+def dependency_versions(targets):
     versions = {}
-    for game, ref in (("1.21.1", "PRIMARY_SHA"), ("1.20.1", "LEGACY_SHA")):
-        properties = subprocess.check_output(["git", "show", f"{os.environ[ref]}:gradle.properties"], text=True)
+    for target in targets:
+        game = target["minecraft"]
+        properties = subprocess.check_output(["git", "show", f"{target['ref']}:gradle.properties"], text=True)
         (versions[game],) = re.findall(r"^emi_version=(\S+)$", properties, re.MULTILINE)
     return versions
 
 
-def modrinth_dependencies(emi_versions):
+def modrinth_dependencies(emi_versions, assets):
     releases = request(f"{MODRINTH}/project/{EMI_MODRINTH}/version", {})
     result = {}
-    for game, loader in ASSETS:
+    for game, loader in assets:
         version = f"{emi_versions[game]}+{loader}"
         ids = [release["id"] for release in releases if release["version_number"] == version
                and game in release["game_versions"] and loader in release["loaders"]]
@@ -108,10 +107,10 @@ def modrinth_dependencies(emi_versions):
     return result
 
 
-def curseforge_versions(headers):
+def curseforge_versions(headers, assets):
     versions = request(f"{CURSEFORGE}/game/versions", headers)
     result = {}
-    for name in {name for pair in ASSETS for name in pair}:
+    for name in {name for pair in assets for name in pair}:
         ids = [row["id"] for row in versions if row["name"].casefold() == name]
         if len(ids) != 1:
             raise PublishError(f"Expected one CurseForge game version ID for {name}")
@@ -192,14 +191,16 @@ def main():
     modrinth_auth = {"Authorization": config("MODRINTH_TOKEN", r"\S+")}
     curseforge_auth = {"X-Api-Token": config("CURSEFORGE_TOKEN", r"\S+")}
     notes = Path("release-notes.md").read_text(encoding="utf-8")
-    jars = [Path("dist", f"emi_recipeforest-{version}+{game}+{loader}.jar") for game, loader in ASSETS]
+    targets = json.loads(os.environ["RELEASE_TARGETS"])["include"]
+    assets = [(target["minecraft"], loader) for target in targets for loader in target["loaders"].split()]
+    jars = [Path("dist", f"emi_recipeforest-{version}+{game}+{loader}.jar") for game, loader in assets]
     manifest = {jar.name: sha256(jar.read_bytes()) for jar in jars}
     tag = f"staging-v{version}" if staging else f"v{version}"
     release_path, state, draft = stage_release(tag, notes, jars, manifest, projects, staging)
 
     if not all(jar.name in state["receipts"]["modrinth"] for jar in jars):
-        dependencies = modrinth_dependencies(dependency_versions())
-    for (game, loader), jar in zip(ASSETS, jars):
+        dependencies = modrinth_dependencies(dependency_versions(targets), assets)
+    for (game, loader), jar in zip(assets, jars):
         def upload():
             metadata = {
                 "project_id": projects["modrinth"], "name": f"{version} ({game}, {loader})",
@@ -225,8 +226,8 @@ def main():
         register("modrinth", jar, release_path, notes, state, draft, upload)
 
     if not all(jar.name in state["receipts"]["curseforge"] for jar in jars):
-        game_versions = curseforge_versions(curseforge_auth)
-    for (game, loader), jar in zip(ASSETS, jars):
+        game_versions = curseforge_versions(curseforge_auth, assets)
+    for (game, loader), jar in zip(assets, jars):
         def upload():
             dependencies = [{"slug": "emi", "projectID": "580555", "type": "requiredDependency"}]
             if loader == "fabric":

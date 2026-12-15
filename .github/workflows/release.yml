@@ -31,6 +31,7 @@ jobs:
     outputs:
       primary_sha: ${{ steps.refs.outputs.primary_sha }}
       legacy_sha: ${{ steps.refs.outputs.legacy_sha }}
+      matrix: ${{ steps.refs.outputs.matrix }}
 
     steps:
       - name: Check out release commit
@@ -50,7 +51,7 @@ jobs:
             echo "Run releases from the 1.21 branch, not $DISPATCH_REF" >&2
             exit 1
           fi
-          if [[ ! "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          if [[ ! "$RELEASE_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "Expected a stable semantic version, got: $RELEASE_VERSION" >&2
             exit 1
           fi
@@ -59,6 +60,30 @@ jobs:
             echo "Could not resolve the 1.20 branch" >&2
             exit 1
           fi
+          git fetch --no-tags origin "$legacy_sha"
+          minecraft_at() {
+            local version
+            version="$(git show "$1:gradle.properties" | awk -F= '$1 == "minecraft_version" { value=substr($0, index($0, "=")+1); count++ }
+              END { if (count == 1) print value }')"
+            if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "Expected one minecraft_version at $1" >&2
+              return 1
+            fi
+            printf '%s\n' "$version"
+          }
+          primary_game="$(minecraft_at "$GITHUB_SHA")"
+          legacy_game="$(minecraft_at "$legacy_sha")"
+          if [[ "$primary_game" == "$legacy_game" ]]; then
+            echo "Release targets share Minecraft version $primary_game" >&2
+            exit 1
+          fi
+          matrix="$(jq -cn --arg primary "$GITHUB_SHA" --arg legacy "$legacy_sha" \
+            --arg primary_game "$primary_game" --arg legacy_game "$legacy_game" \
+            '{include:[
+              {branch:"1.21", ref:$primary, minecraft:$primary_game, java:"21", loaders:"fabric neoforge"},
+              {branch:"1.20", ref:$legacy, minecraft:$legacy_game, java:"17", loaders:"fabric forge"}
+            ]}')"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "primary_sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
           echo "legacy_sha=$legacy_sha" >> "$GITHUB_OUTPUT"
 
@@ -68,18 +93,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - branch: "1.21"
-            ref: ${{ needs.prepare.outputs.primary_sha }}
-            minecraft: "1.21.1"
-            java: "21"
-            loaders: "fabric neoforge"
-          - branch: "1.20"
-            ref: ${{ needs.prepare.outputs.legacy_sha }}
-            minecraft: "1.20.1"
-            java: "17"
-            loaders: "fabric forge"
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
 
     steps:
       - name: Check out ${{ matrix.branch }}
@@ -166,6 +180,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       PRIMARY_SHA: ${{ needs.prepare.outputs.primary_sha }}
       LEGACY_SHA: ${{ needs.prepare.outputs.legacy_sha }}
+      RELEASE_TARGETS: ${{ needs.prepare.outputs.matrix }}
       RELEASE_VERSION: ${{ inputs.version }}
 
     steps:
@@ -200,12 +215,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected=(
-            "emi_recipeforest-${RELEASE_VERSION}+1.21.1+fabric.jar"
-            "emi_recipeforest-${RELEASE_VERSION}+1.21.1+neoforge.jar"
-            "emi_recipeforest-${RELEASE_VERSION}+1.20.1+fabric.jar"
-            "emi_recipeforest-${RELEASE_VERSION}+1.20.1+forge.jar"
-          )
+          names="$(jq -r --arg version "$RELEASE_VERSION" '
+            .include[] | .minecraft as $game | .loaders | split(" ")[] |
+            "emi_recipeforest-\($version)+\($game)+\(.).jar"
+          ' <<< "$RELEASE_TARGETS")"
+          mapfile -t expected <<< "$names"
           for jar in "${expected[@]}"; do
             if [[ ! -f "dist/$jar" ]]; then
               echo "Missing release asset: $jar" >&2
@@ -232,15 +246,9 @@ jobs:
       - name: Check GitHub CLI
         run: gh --version
 
-      - name: Verify any existing public version tag
+      - name: Verify and register fixed release tags
         if: inputs.publish_mode == 'public'
-        shell: bash
-        run: |
-          set -euo pipefail
-          tag="v$RELEASE_VERSION"
-          if git show-ref --verify --quiet "refs/tags/$tag"; then
-            test "$(git rev-list -n 1 "$tag")" = "$PRIMARY_SHA"
-          fi
+        run: bash .github/scripts/release-tags.sh fixed
 
       - name: Register on Modrinth and CurseForge
         env:
@@ -251,26 +259,6 @@ jobs:
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
         run: python3 .github/scripts/publish-release.py
 
-      - name: Create tag
-        if: inputs.publish_mode == 'public'
-        shell: bash
-        run: |
-          set -euo pipefail
-          tag="v$RELEASE_VERSION"
-          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
-            git fetch origin "refs/tags/$tag:refs/tags/$tag"
-            tag_commit="$(git rev-list -n 1 "$tag")"
-            if [[ "$tag_commit" != "$PRIMARY_SHA" ]]; then
-              echo "$tag already points to $tag_commit, expected $PRIMARY_SHA" >&2
-              exit 1
-            fi
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag -a "$tag" -m "$tag" "$PRIMARY_SHA"
-            git push origin "$tag"
-          fi
-
       - name: Publish GitHub Release
         if: inputs.publish_mode == 'public'
         shell: bash
@@ -279,24 +267,12 @@ jobs:
           tag="v$RELEASE_VERSION"
           is_draft="$(gh release view "$tag" --json isDraft --jq .isDraft)"
           if [[ "$is_draft" == "true" ]]; then
-            gh release edit "$tag" --draft=false --title "$tag"
+            games="$(jq -r '.include | map(.minecraft) | sort_by(split(".") | map(tonumber)) | join(", ")' \
+              <<< "$RELEASE_TARGETS")"
+            gh release edit "$tag" --draft=false --title "$tag ($games)"
           fi
           test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = "false"
 
       - name: Update latest Minecraft tags
         if: inputs.publish_mode == 'public'
-        shell: bash
-        run: |
-          set -euo pipefail
-          for target in "latest-1.21:$PRIMARY_SHA" "latest-1.20.1:$LEGACY_SHA"; do
-            tag="${target%%:*}"
-            target_sha="${target#*:}"
-            tag_ref="refs/tags/$tag"
-            remote_tag="$(git ls-remote --refs origin "$tag_ref")"
-            old_sha="${remote_tag%%$'\t'*}"
-            if [[ "$old_sha" == "$target_sha" ]]; then
-              echo "$tag already points to $target_sha"
-              continue
-            fi
-            git push "--force-with-lease=$tag_ref:$old_sha" origin "$target_sha:$tag_ref"
-          done
+        run: bash .github/scripts/release-tags.sh latest
