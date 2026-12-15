@@ -35,7 +35,7 @@
   "dependencies": {
     "@actions/artifact": "^6.3.1",
     "@actions/core": "^3.0.0",
-    "minimatch": "^10.1.1"
+    "minimatch": "11.0.13"
   },
   "devDependencies": {
     "@actions/github": "^9.0.0",
@@ -57,7 +57,11 @@
   },
   "overrides": {
     "uri-js": "npm:uri-js-replace@^1.0.1",
-    "undici": "6.29.1",
-    "fast-xml-parser": "5.12.1"
+    "undici": "6.29.2",
+    "fast-xml-parser": "5.12.1",
+    "glob": "15.0.3",
+    "test-exclude": {
+      "minimatch": "$minimatch"
+    }
   }
 }

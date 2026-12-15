@@ -27,11 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Update NeoForm’s DiffPatch build tool to replace its bundled Commons Compress 1.18.
 
-- Use a patched checkout action in release and Snapshot workflows.
+- Use a patched checkout action with Undici 6.29.2 in release and Snapshot workflows.
 
-- Use local artifact actions with updated bundled HTTP and XML dependencies in release and Snapshot workflows.
+- Use local artifact actions with updated HTTP, XML, and archive pattern dependencies in release and Snapshot workflows.
 
-- Use the local Java setup action with an updated XML parser in release and Snapshot workflows.
+- Use the local Java setup action with updated HTTP, XML, and cache pattern dependencies in release and Snapshot workflows.
 
 - Update build-time Guava to address an unsafe deserialization advisory.
 

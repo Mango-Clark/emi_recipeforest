@@ -34,7 +34,7 @@ jobs:
 
     steps:
       - name: Check out release commit
-        uses: Mango-Clark/emi_recipeforest/.github/actions/checkout@4ab9f123927f2afa7ebc594a24f52cf5c5383020 # checkout v7.0.1, undici 6.29.1
+        uses: Mango-Clark/emi_recipeforest/.github/actions/checkout@93170e78604ce76bdf3e6c0c4ef55712176a48ce # checkout v7.0.1, undici 6.29.2
         with:
           ref: ${{ github.sha }}
 
@@ -83,12 +83,12 @@ jobs:
 
     steps:
       - name: Check out ${{ matrix.branch }}
-        uses: Mango-Clark/emi_recipeforest/.github/actions/checkout@4ab9f123927f2afa7ebc594a24f52cf5c5383020 # checkout v7.0.1, undici 6.29.1
+        uses: Mango-Clark/emi_recipeforest/.github/actions/checkout@93170e78604ce76bdf3e6c0c4ef55712176a48ce # checkout v7.0.1, undici 6.29.2
         with:
           ref: ${{ matrix.ref }}
 
       - name: Check out release actions
-        uses: Mango-Clark/emi_recipeforest/.github/actions/checkout@4ab9f123927f2afa7ebc594a24f52cf5c5383020 # checkout v7.0.1, undici 6.29.1
+        uses: Mango-Clark/emi_recipeforest/.github/actions/checkout@93170e78604ce76bdf3e6c0c4ef55712176a48ce # checkout v7.0.1, undici 6.29.2
         with:
           ref: ${{ needs.prepare.outputs.primary_sha }}
           path: .release-actions
@@ -170,7 +170,7 @@ jobs:
 
     steps:
       - name: Check out release commit
-        uses: Mango-Clark/emi_recipeforest/.github/actions/checkout@4ab9f123927f2afa7ebc594a24f52cf5c5383020 # checkout v7.0.1, undici 6.29.1
+        uses: Mango-Clark/emi_recipeforest/.github/actions/checkout@93170e78604ce76bdf3e6c0c4ef55712176a48ce # checkout v7.0.1, undici 6.29.2
         with:
           ref: ${{ needs.prepare.outputs.primary_sha }}
           fetch-depth: 0
