@@ -41,6 +41,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Show recipe tree icons when panning to areas outside the initial view.
+
+- Root sidebar tooltips show the assigned Recipe Forest shortcut when one is set.
+
 - Verify the published JUnit BOM metadata variants used by both build classpaths.
 
 - Keep separate recipe inputs when the same ingredient has different consumption chances.

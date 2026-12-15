@@ -273,7 +273,7 @@ public final class ForestBookmarks {
     }
 
     /**
-     * Temporary compatibility for callers replaced by the native EMI bind adapter in the next wave.
+     * Legacy single-key view of the persisted bindings.
      *
      * @return first persisted keysym, or the legacy default
      */
@@ -284,7 +284,7 @@ public final class ForestBookmarks {
     }
 
     /**
-     * Temporary compatibility for callers replaced by the native EMI bind adapter in the next wave.
+     * Replaces persisted bindings with the migrated legacy key.
      *
      * @param keyCode legacy GLFW key code
      */

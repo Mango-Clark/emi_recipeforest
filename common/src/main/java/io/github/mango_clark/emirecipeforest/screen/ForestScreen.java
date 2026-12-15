@@ -430,16 +430,18 @@ public class ForestScreen extends BoMScreen {
 		RenderSystem.applyModelViewMatrix();
 		if (selectedTree != null) {
 			batcher.begin(0, 0, 0);
+			// EMI reuses this batch as the viewport moves, so its first frame must include offscreen icons.
+			boolean populateIcons = StackBatcher.isEnabled() && !batcher.isPopulated();
 			int cy = nodeHeight * NODE_VERTICAL_SPACING * 2;
 			context.drawCenteredText(EmiPort.translatable("emi.total_cost"), 0, cy - 16);
 			if (hasRemainders) {
 				context.drawCenteredText(EmiPort.translatable("emi.leftovers"), 0, cy - 16 + COST_ROW_SPACING);
 			}
 			for (Cost cost : costs) {
-				if (cost.isVisible()) cost.renderIcon(context);
+				if (populateIcons || cost.isVisible()) cost.renderIcon(context);
 			}
 			for (Node node : nodes) {
-				node.render(context, mx, my, delta);
+				node.render(context, mx, my, delta, populateIcons);
 			}
 			int color = -1;
 			if (batches.contains(mx, my)) {
@@ -1647,7 +1649,7 @@ public class ForestScreen extends BoMScreen {
 				x + width - width / 2 + 4, y + 20);
 		}
 
-		public void render(EmiDrawContext context, int mouseX, int mouseY, float delta) {
+		public void render(EmiDrawContext context, int mouseX, int mouseY, float delta, boolean populateIcons) {
 			if (parent != null) {
 				context.push();
 
@@ -1669,7 +1671,7 @@ public class ForestScreen extends BoMScreen {
 				drawLine(context, px, py + off, nx, py + off);
 				context.pop();
 			}
-			if (!isVisible()) return;
+			if (!populateIcons && !isVisible()) return;
 			int xo = 0;
 			if (node.recipe != null) {
 				int lx = x - width / 2;
