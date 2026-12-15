@@ -1,5 +1,6 @@
 """Combine the changelogs from the two validated release commits."""
 
+import json
 import os
 import re
 import subprocess
@@ -23,12 +24,12 @@ def release_sections(commit, version):
 
 
 def main():
-    primary = os.environ["PRIMARY_SHA"]
-    legacy = os.environ["LEGACY_SHA"]
+    targets = json.loads(os.environ["RELEASE_TARGETS"])["include"]
     version = os.environ["RELEASE_VERSION"]
     sections = {}
     seen = set()
-    for commit in (primary, legacy):
+    for target in targets:
+        commit = target["ref"]
         for title, entries in release_sections(commit, version):
             for entry in entries:
                 key = re.sub(r"^[-*] ", "", entry)
@@ -36,12 +37,12 @@ def main():
                     seen.add(key)
                     sections.setdefault(title, []).append(entry)
 
+    loader_names = {"fabric": "Fabric", "neoforge": "NeoForge", "forge": "Forge"}
     notes = [
-        "Minecraft 1.21.1: Fabric and NeoForge",
-        "Minecraft 1.20.1: Fabric and Forge",
-        f"1.21 source: {primary}",
-        f"1.20 source: {legacy}",
+        f"Minecraft {target['minecraft']}: " + " and ".join(loader_names[loader] for loader in target["loaders"].split())
+        for target in targets
     ]
+    notes.extend(f"{target['branch']} source: {target['ref']}" for target in targets)
     for title, entries in sections.items():
         notes.append("")
         if title:

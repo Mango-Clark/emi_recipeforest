@@ -33,17 +33,24 @@ jobs:
         run: |
           set -euo pipefail
           case "$GITHUB_REF" in
-            refs/heads/1.21) minecraft=1.21.1; java=21; loaders="fabric neoforge" ;;
-            refs/heads/1.20) minecraft=1.20.1; java=17; loaders="fabric forge" ;;
+            refs/heads/1.21) java=21; loaders="fabric neoforge" ;;
+            refs/heads/1.20) java=17; loaders="fabric forge" ;;
             *) echo "Unsupported Snapshot branch: $GITHUB_REF (expected 1.21 or 1.20)." >&2; exit 1 ;;
           esac
+          minecraft="$(git show "$GITHUB_SHA:gradle.properties" | awk -F= '$1 == "minecraft_version" { value=substr($0, index($0, "=")+1); count++ }
+              END { if (count == 1) print value }')"
+          if [[ ! "$minecraft" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected one minecraft_version at $GITHUB_SHA" >&2
+            exit 1
+          fi
           if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "Enter the next version as X.Y.Z without a v prefix." >&2
             exit 1
           fi
-          stable_tag="$(git ls-remote --refs origin "refs/tags/v$VERSION")"
+          stable_tag="$(git ls-remote --refs origin "refs/tags/v$VERSION+$minecraft" \
+            "refs/tags/v$VERSION/$minecraft")"
           if [[ -n "$stable_tag" ]]; then
-            echo "Stable tag v$VERSION already exists." >&2
+            echo "Stable tag for v$VERSION and Minecraft $minecraft already exists." >&2
             exit 1
           fi
 
@@ -145,9 +152,10 @@ jobs:
             assets+=("$file")
           done
 
-          stable_tag="$(git ls-remote --refs origin "refs/tags/v$VERSION")"
+          stable_tag="$(git ls-remote --refs origin "refs/tags/v$VERSION+$MINECRAFT" \
+            "refs/tags/v$VERSION/$MINECRAFT")"
           if [[ -n "$stable_tag" ]]; then
-            echo "Stable tag v$VERSION already exists." >&2
+            echo "Stable tag for v$VERSION and Minecraft $MINECRAFT already exists." >&2
             exit 1
           fi
 
