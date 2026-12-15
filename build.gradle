@@ -34,3 +34,42 @@ configure([project(':common'), project(':forge')]) { target ->
         }
     }
 }
+
+configure([project(':common'), project(':forge')]) { target ->
+    target.pluginManager.withPlugin('net.neoforged.moddev.legacyforge') {
+        def originalDiffPatch = 'io.codechicken:DiffPatch:2.0.0.36:all'
+        def diffPatch = 'io.codechicken:DiffPatch:2.1.0.43:all'
+        def upstreamRuntime = target.configurations.named('neoFormRuntimeTool')
+        def patchTool = target.configurations.detachedConfiguration(target.dependencies.create("${diffPatch}@jar"))
+        target.configurations.named('neoFormRuntimeExternalTools') {
+            exclude group: 'io.codechicken', module: 'DiffPatch'
+        }
+
+        // NeoForm uses this coordinate for both the tool lookup and the patch cache key.
+        def patchedRuntime = target.tasks.register('patchNeoFormRuntime', Jar) {
+            archiveFileName = 'neoform-runtime-with-updated-diffpatch.jar'
+            destinationDirectory = target.layout.buildDirectory.dir('neoform-runtime')
+            manifest.attributes('Main-Class': 'net.neoforged.neoform.runtime.cli.Main')
+            inputs.property('diffPatch', diffPatch)
+            inputs.files(upstreamRuntime).withPropertyName('upstreamRuntime')
+            from(upstreamRuntime.map { target.zipTree(it.singleFile) }) {
+                filesMatching('tools.properties') {
+                    filter { line ->
+                        if (line.startsWith('DIFF_PATCH=')) {
+                            if (line != "DIFF_PATCH=${originalDiffPatch}") {
+                                throw new GradleException("Unexpected NeoForm DiffPatch coordinate: ${line}")
+                            }
+                            return "DIFF_PATCH=${diffPatch}"
+                        }
+                        line
+                    }
+                }
+            }
+        }
+
+        target.tasks.withType(net.neoforged.nfrtgradle.NeoFormRuntimeTask).configureEach {
+            neoFormRuntime.setFrom(patchedRuntime.flatMap { it.archiveFile })
+            addArtifactsToManifest(patchTool)
+        }
+    }
+}
