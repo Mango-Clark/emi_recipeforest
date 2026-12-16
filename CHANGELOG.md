@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Release runs derive the release version from `gradle.properties` on both target commits and check their changelogs before building.
+
 ## [0.2.0] - 2026-12-16
 
 ### Changed

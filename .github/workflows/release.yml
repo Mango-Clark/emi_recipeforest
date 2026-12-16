@@ -3,11 +3,6 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: Version without the v prefix
-        required: true
-        default: 0.1.0
-        type: string
       publish_mode:
         description: Stage privately or publish an approved release
         required: true
@@ -32,6 +27,7 @@ jobs:
       primary_sha: ${{ steps.refs.outputs.primary_sha }}
       legacy_sha: ${{ steps.refs.outputs.legacy_sha }}
       matrix: ${{ steps.refs.outputs.matrix }}
+      release_version: ${{ steps.refs.outputs.release_version }}
 
     steps:
       - name: Check out release commit
@@ -39,20 +35,15 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
-      - name: Resolve immutable branch refs
+      - name: Resolve immutable branch refs and release version
         id: refs
         shell: bash
         env:
           DISPATCH_REF: ${{ github.ref_name }}
-          RELEASE_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           if [[ "$DISPATCH_REF" != "1.21" ]]; then
             echo "Run releases from the 1.21 branch, not $DISPATCH_REF" >&2
-            exit 1
-          fi
-          if [[ ! "$RELEASE_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "Expected a stable semantic version, got: $RELEASE_VERSION" >&2
             exit 1
           fi
           legacy_sha="$(git ls-remote origin refs/heads/1.20 | cut -f1)"
@@ -61,18 +52,36 @@ jobs:
             exit 1
           fi
           git fetch --no-tags origin "$legacy_sha"
-          minecraft_at() {
-            local version
-            version="$(git show "$1:gradle.properties" | awk -F= '$1 == "minecraft_version" { value=substr($0, index($0, "=")+1); count++ }
-              END { if (count == 1) print value }')"
-            if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "Expected one minecraft_version at $1" >&2
+          version_at() {
+            local sha="$1" key="$2" pattern="$3" value
+            value="$(git show "$sha:gradle.properties" | awk -F= -v key="$key" '
+              $1 == key { value=substr($0, index($0, "=")+1); count++ }
+              END { if (count == 1) print value }')" || return 1
+            if [[ ! "$value" =~ $pattern ]]; then
+              echo "Expected one valid $key in gradle.properties at $sha" >&2
               return 1
             fi
-            printf '%s\n' "$version"
+            printf '%s\n' "$value"
           }
-          primary_game="$(minecraft_at "$GITHUB_SHA")"
-          legacy_game="$(minecraft_at "$legacy_sha")"
+          stable_pattern='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          release_version="$(version_at "$GITHUB_SHA" version "$stable_pattern")"
+          legacy_version="$(version_at "$legacy_sha" version "$stable_pattern")"
+          if [[ "$release_version" != "$legacy_version" ]]; then
+            echo "Release version mismatch: 1.21 has $release_version, 1.20 has $legacy_version" >&2
+            exit 1
+          fi
+          heading_prefix="## [$release_version] - "
+          for sha in "$GITHUB_SHA" "$legacy_sha"; do
+            release_heading="$(git show "$sha:CHANGELOG.md" | awk -v prefix="$heading_prefix" 'index($0, prefix) == 1 { print }')"
+            release_date="${release_heading#"$heading_prefix"}"
+            if [[ ! "$release_date" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+              echo "Expected one dated $release_version changelog section at $sha" >&2
+              exit 1
+            fi
+          done
+          game_pattern='^[0-9]+\.[0-9]+\.[0-9]+$'
+          primary_game="$(version_at "$GITHUB_SHA" minecraft_version "$game_pattern")"
+          legacy_game="$(version_at "$legacy_sha" minecraft_version "$game_pattern")"
           if [[ "$primary_game" == "$legacy_game" ]]; then
             echo "Release targets share Minecraft version $primary_game" >&2
             exit 1
@@ -86,6 +95,8 @@ jobs:
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "primary_sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
           echo "legacy_sha=$legacy_sha" >> "$GITHUB_OUTPUT"
+          echo "release_version=$release_version" >> "$GITHUB_OUTPUT"
+          echo "Resolved release version: $release_version"
 
   build:
     name: Build Minecraft ${{ matrix.minecraft }}
@@ -115,25 +126,6 @@ jobs:
           java-version: ${{ matrix.java }}
           cache: gradle
 
-      - name: Validate project version
-        shell: bash
-        env:
-          RELEASE_VERSION: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-          project_version="$(sed -n 's/^version=//p' gradle.properties)"
-          if [[ "$project_version" != "$RELEASE_VERSION" ]]; then
-            echo "${{ matrix.branch }} has version $project_version, expected $RELEASE_VERSION" >&2
-            exit 1
-          fi
-          heading_prefix="## [$RELEASE_VERSION] - "
-          release_heading="$(awk -v prefix="$heading_prefix" 'index($0, prefix) == 1 { print }' CHANGELOG.md)"
-          release_date="${release_heading#"$heading_prefix"}"
-          if [[ -z "$release_heading" || ! "$release_date" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
-            echo "${{ matrix.branch }} has no dated $RELEASE_VERSION changelog section" >&2
-            exit 1
-          fi
-
       - name: Build all loaders
         run: bash ./gradlew build --no-daemon
 
@@ -142,7 +134,7 @@ jobs:
         env:
           LOADERS: ${{ matrix.loaders }}
           MINECRAFT_VERSION: ${{ matrix.minecraft }}
-          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_VERSION: ${{ needs.prepare.outputs.release_version }}
         run: |
           set -euo pipefail
           mkdir -p dist
@@ -181,7 +173,7 @@ jobs:
       PRIMARY_SHA: ${{ needs.prepare.outputs.primary_sha }}
       LEGACY_SHA: ${{ needs.prepare.outputs.legacy_sha }}
       RELEASE_TARGETS: ${{ needs.prepare.outputs.matrix }}
-      RELEASE_VERSION: ${{ inputs.version }}
+      RELEASE_VERSION: ${{ needs.prepare.outputs.release_version }}
 
     steps:
       - name: Check out release commit
@@ -189,20 +181,6 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.primary_sha }}
           fetch-depth: 0
-
-      - name: Validate release source
-        shell: bash
-        run: |
-          set -euo pipefail
-          project_version="$(sed -n 's/^version=//p' gradle.properties)"
-          if [[ "$project_version" != "$RELEASE_VERSION" ]]; then
-            echo "Release commit has version $project_version, expected $RELEASE_VERSION" >&2
-            exit 1
-          fi
-          if ! grep -Fq "## [$RELEASE_VERSION] - " CHANGELOG.md; then
-            echo "CHANGELOG.md has no $RELEASE_VERSION release section" >&2
-            exit 1
-          fi
 
       - name: Download release jars
         uses: ./.github/actions/download-artifact
